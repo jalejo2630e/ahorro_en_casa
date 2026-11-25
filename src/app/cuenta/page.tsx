@@ -92,6 +92,21 @@ async function Account() {
             </ul>
           </section>
 
+          <section className={card} aria-label="Copia de seguridad">
+            <h2 className="mb-1 font-semibold">Copia de seguridad</h2>
+            <p className="mb-3 text-xs text-slate-500">
+              La app guarda un respaldo diario en el servidor, pero en el mismo disco. Descarga una copia y guárdala en tu Drive o
+              en tu PC de vez en cuando (por ejemplo una vez al mes).
+            </p>
+            <a
+              href="/api/backup"
+              download
+              className="inline-block rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+            >
+              Descargar copia de la base
+            </a>
+          </section>
+
           <section className={card} aria-label="Crear usuario">
             <h2 className="mb-3 font-semibold">Crear usuario</h2>
             <div className="max-w-md">

@@ -139,3 +139,14 @@ gráfica de gastos por categoría (el asistente MCP también las ve).
 `DATABASE_PATH` en `.env.local` apunta a `AppData/Local/AhorroEnCasa/ahorro.db` (disco local), **fuera de OneDrive**, para que
 OneDrive no sincronice un archivo SQLite que está en uso. Los scripts (`db:push`, `db:backup`…) leen la misma variable.
 La copia anterior quedó en `AppData/Local/AhorroEnCasa/respaldos/base-anterior-en-OneDrive/` (puedes borrarla cuando quieras).
+
+## En la nube (Fly.io) — la forma actual de usarla
+
+La app corre en `https://ahorro-en-casa-javier.fly.dev` (Fly.io, región `iad`, una máquina siempre encendida). La base está en el
+volumen `ahorro_data` (`/data/ahorro.db`) con instantáneas diarias de Fly; los respaldos automáticos van a `/data/respaldos`.
+
+- **Actualizar tras cambiar código:** `fly deploy --remote-only --ha=false` (si `fly` no se reconoce: `~\.fly\bin\flyctl.exe`).
+- **Claves:** se guardan con `fly secrets set NOMBRE=valor` (VAPID, Google, `APP_URL`, `MCP_TOKEN`); no van en archivos.
+- **Copia fuera de Fly:** **Cuenta → "Descargar copia de la base"** (solo administrador). Guárdala en tu Drive de vez en cuando.
+- **Logs:** `fly logs --app ahorro-en-casa-javier`.
+- **Ojo:** el MCP solo acepta localhost, así que en la nube no está disponible salvo `MCP_ALLOW_REMOTE=true`.

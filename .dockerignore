@@ -1,0 +1,8 @@
+node_modules
+.next
+.git
+.codex
+data
+.env*
+*.cmd
+tsconfig.tsbuildinfo
