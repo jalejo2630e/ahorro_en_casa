@@ -46,3 +46,13 @@ export function authorizeInbox(req: Request): Response | null {
   if (a.length !== b.length || !timingSafeEqual(a, b)) return json(401, "Token inválido");
   return null;
 }
+
+/** Clave en la dirección del MCP remoto (/api/mcp/<clave>). Apagado si no hay MCP_REMOTE_TOKEN de 32+ caracteres. */
+export function authorizeRemoteMcp(given: string): Response | null {
+  const expected = process.env.MCP_REMOTE_TOKEN;
+  if (!expected || expected.length < 32) return json(503, "MCP remoto deshabilitado: define MCP_REMOTE_TOKEN (mínimo 32 caracteres)");
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return json(401, "Clave inválida");
+  return null;
+}
