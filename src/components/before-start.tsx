@@ -6,7 +6,7 @@ export function BeforeStartNotice({ month, start }: { month: string; start: stri
   return (
     <section
       aria-label="Mes anterior a tu inicio"
-      className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+      className="card"
     >
       <p className="font-semibold">{monthLabel(month)} es anterior a tu fecha de inicio</p>
       <p className="mt-1 text-sm text-slate-500">

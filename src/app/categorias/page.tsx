@@ -1,13 +1,13 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PageHero } from "@/components/page-hero";
 import { CategoryRow, NewCategoryForm } from "@/components/category-forms";
 import { requireUser } from "@/lib/auth";
 import { listCategoriesWithUsage } from "@/lib/finance";
 
 export const metadata = { title: "Categorías · Ahorro en casa" };
 
-const card = "rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900";
+const card = "card";
 
 export default function CategoriesPage() {
   return (
@@ -24,13 +24,10 @@ async function Categories() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold">Categorías</h1>
-        <p className="text-sm text-slate-500">
-          Las usas al registrar un gasto o crear un pago. Puedes crear las tuyas, cambiarles el nombre o el color.{" "}
-          <Link href="/gastos" className="underline">Volver a Gastos</Link>
-        </p>
-      </header>
+      <PageHero
+        tone="pink" icon="🏷️" title="Tus categorías" big={`${list.length}`}
+        sub="Elige ícono y color, y ponle un tope mensual para que la app te avise antes de pasarte."
+      />
 
       <div className="grid gap-6 md:grid-cols-5">
         <section className={`${card} md:col-span-3`} aria-label="Tus categorías">
@@ -40,7 +37,7 @@ async function Categories() {
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {list.map((c) => (
-                <CategoryRow key={c.id} id={c.id} name={c.name} color={c.color} expenses={c.expenses} payments={c.payments} />
+                <CategoryRow key={c.id} id={c.id} name={c.name} color={c.color} icon={c.icon} budget={c.budget} expenses={c.expenses} payments={c.payments} />
               ))}
             </ul>
           )}

@@ -44,10 +44,25 @@ function migrate(conn: Database.Database) {
   if (payCols.length > 0 && !payCols.some((c) => c.name === "end_month")) {
     conn.exec("ALTER TABLE `payment_schedule` ADD `end_month` text;");
   }
+  if (payCols.length > 0 && !payCols.some((c) => c.name === "income_slot")) {
+    conn.exec("ALTER TABLE `payment_schedule` ADD `income_slot` integer;");
+  }
+  // income_schedule.purpose: sueldo (vacío) o ingreso extra para gastos de la semana ("gastos")
+  const incCols = conn.prepare("pragma table_info(income_schedule)").all() as { name: string }[];
+  if (incCols.length > 0 && !incCols.some((c) => c.name === "purpose")) conn.exec("ALTER TABLE `income_schedule` ADD `purpose` text;");
+  // categories.icon / categories.budget: emoji y tope mensual de la categoría
+  const catCols = conn.prepare("pragma table_info(categories)").all() as { name: string }[];
+  if (catCols.length > 0 && !catCols.some((c) => c.name === "icon")) conn.exec("ALTER TABLE `categories` ADD `icon` text;");
+  if (catCols.length > 0 && !catCols.some((c) => c.name === "budget")) conn.exec("ALTER TABLE `categories` ADD `budget` integer;");
   // users.email: correo de Google autorizado (nullable; varios NULL permitidos en el índice único)
   const userCols = conn.prepare("pragma table_info(users)").all() as { name: string }[];
   if (!userCols.some((c) => c.name === "email")) conn.exec("ALTER TABLE `users` ADD `email` text;");
   conn.exec("CREATE UNIQUE INDEX IF NOT EXISTS `users_email_unique` ON `users` (`email`);");
+  // income_receipts.extra_transaction_id: el excedente de un ingreso recibido por encima de lo programado
+  const recCols = conn.prepare("pragma table_info(income_receipts)").all() as { name: string }[];
+  if (recCols.length > 0 && !recCols.some((c) => c.name === "extra_transaction_id")) {
+    conn.exec("ALTER TABLE `income_receipts` ADD `extra_transaction_id` integer;");
+  }
   // transactions.user_id: quién registró el movimiento (ALTER ADD COLUMN nunca borra datos)
   const cols = conn.prepare("pragma table_info(transactions)").all() as { name: string }[];
   if (cols.length > 0 && !cols.some((c) => c.name === "user_id")) {

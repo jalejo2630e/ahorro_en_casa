@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PageHero } from "@/components/page-hero";
 import { NewPaymentForm } from "@/components/new-payment";
 import { PaymentRow } from "@/components/payment-row";
 import { DOT } from "@/components/status-badge";
-import { cop, monthLabel, shiftMonth } from "@/lib/format";
+import { cop, monthLabel } from "@/lib/format";
 import { BeforeStartNotice } from "@/components/before-start";
 import { MonthTabs } from "@/components/month-tabs";
 import { daysInMonth, getPayments, getStartMonth, listCategories, monthOf, parseMonth, toISO } from "@/lib/finance";
@@ -50,23 +50,14 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/pagos">["s
 
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold">Pagos de {monthLabel(month)}</h1>
-          <p className="text-sm text-slate-500">
-            Lo obligatorio · Pagado {cop(totals.paid)} de {cop(totals.total)}
-          </p>
-        </div>
-        <div className="flex gap-1 text-sm font-medium">
-          <Link href={`/pagos?mes=${shiftMonth(month, -1)}`} aria-label="Mes anterior" className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700">←</Link>
-          <Link href="/pagos" className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700">Hoy</Link>
-          <Link href={`/pagos?mes=${shiftMonth(month, 1)}`} aria-label="Mes siguiente" className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700">→</Link>
-        </div>
-      </header>
+      <PageHero
+        tone="amber" icon="🧾" title="Te faltan por pagar" big={cop(totals.total - totals.paid)}
+        sub={`Pagado ${cop(totals.paid)} de ${cop(totals.total)} · ${payments.filter((x) => x.status !== "pagado").length} pago(s) pendiente(s) en ${monthLabel(month)}`}
+      />
 
       <MonthTabs path="/pagos" month={month} todayMonth={monthOf(today)} />
 
-      <section aria-label="Vista mensual" className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+      <section aria-label="Vista mensual" className="card">
         <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-slate-500">
           {["L", "M", "M", "J", "V", "S", "D"].map((d, i) => <span key={i}>{d}</span>)}
         </div>
@@ -92,7 +83,7 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/pagos">["s
         </div>
       </section>
 
-      <section aria-label="Lista de pagos" className="rounded-2xl border border-slate-200 bg-white px-4 dark:border-slate-800 dark:bg-slate-900">
+      <section aria-label="Lista de pagos" className="card">
         {payments.length === 0 ? (
           <p className="py-6 text-center text-sm text-slate-500">No hay obligaciones configuradas.</p>
         ) : (
@@ -102,8 +93,8 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/pagos">["s
         )}
       </section>
 
-      <details className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <summary className="cursor-pointer font-semibold">+ Agregar un pago</summary>
+      <details id="nuevo" open={sp.nuevo ? true : undefined} className="card scroll-mt-4">
+        <summary className="cursor-pointer font-extrabold text-amber-600">+ Agregar un pago</summary>
         <div className="mt-3 max-w-md">
           <NewPaymentForm month={month} categories={listCategories().map((c) => c.name)} />
         </div>

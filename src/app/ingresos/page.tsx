@@ -1,23 +1,26 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import {
-  deleteIncomeEntryAction, markIncomeReceivedAction, unmarkIncomeReceivedAction,
+  deleteIncomeEntryAction, markIncomeReceivedAction, unmarkIncomeReceivedAction, updateIncomeReceivedAction,
 } from "@/app/actions";
+import { PageHero } from "@/components/page-hero";
 import { BeforeStartNotice } from "@/components/before-start";
+import { IncomeBuckets } from "@/components/income-buckets";
+import { WeeklyIncomes } from "@/components/weekly-incomes";
 import { IncomeForm } from "@/components/income-form";
 import { IncomePlanRow } from "@/components/income-plan-row";
 import { MonthTabs } from "@/components/month-tabs";
 import { StatusBadge } from "@/components/status-badge";
 import { cop, monthLabel } from "@/lib/format";
 import {
-  getIncomeEntries, getIncomePlan, getStartMonth, getSummary, listIncomePlans, monthOf, parseMonth, toISO,
+  getIncomeBuckets, getIncomeEntries, getWeeklyIncomes, getIncomePlan, getStartMonth, getSummary, listIncomePlans, monthOf, parseMonth, toISO,
 } from "@/lib/finance";
 import { describeRule, FREQUENCY_LABEL, incomeOccurrences } from "@/lib/income";
 import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Ingresos · Ahorro en casa" };
 
-const card = "rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900";
+const card = "card";
 
 const BADGE = {
   recibido: { status: "pagado", label: "Recibido" },
@@ -57,10 +60,10 @@ async function Income({ searchParams }: { searchParams: PageProps<"/ingresos">["
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold">Ingresos · {monthLabel(month)}</h1>
-        <p className="text-sm text-slate-500">Programa lo que recibes y marca cada pago cuando llegue.</p>
-      </header>
+      <PageHero
+        tone="blue" icon="💵" title={`Recibido en ${monthLabel(month)}`} big={cop(s.income)}
+        sub={`De ${cop(s.expectedIncome)} esperados · falta recibir ${cop(pendingTotal)}. Si llega más o menos, escribe el monto real: lo de más cuenta como extra.`}
+      />
 
       <MonthTabs path="/ingresos" month={month} todayMonth={monthOf(today)} />
 
@@ -70,8 +73,12 @@ async function Income({ searchParams }: { searchParams: PageProps<"/ingresos">["
         <Stat label="Falta por recibir" value={cop(pendingTotal)} />
       </section>
 
+      <IncomeBuckets buckets={getIncomeBuckets(month, today)} month={month} />
+
+      <WeeklyIncomes weeks={getWeeklyIncomes(month, today)} month={month} />
+
       <div className="grid gap-6 md:grid-cols-5">
-        <section className={`${card} md:col-span-2`} aria-label="Registrar ingreso">
+        <section id="registrar" className={`${card} scroll-mt-4 md:col-span-2`} aria-label="Registrar ingreso">
           <h2 className="mb-3 font-semibold">Registrar ingreso</h2>
           <IncomeForm month={month} />
         </section>
@@ -102,12 +109,18 @@ async function Income({ searchParams }: { searchParams: PageProps<"/ingresos">["
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="break-words font-medium">{r.name}</p>
+                        {r.receivedAmount != null && r.receivedAmount !== r.amount && (
+                          <p className={`text-xs font-semibold ${r.extra > 0 ? "text-emerald-600" : "text-amber-600"}`}>
+                            Llegó {cop(r.receivedAmount)} · {r.extra > 0 ? `${cop(r.extra)} de más, cuenta como extra` : `${cop(r.amount - r.receivedAmount)} menos de lo esperado`}
+                          </p>
+                        )}
                         {r.savePercent > 0 && <p className="text-xs text-slate-500">Aparta {r.savePercent}% al ahorro</p>}
                       </div>
-                        <p className="shrink-0 font-semibold tabular-nums">{cop(r.amount)}</p>
+                        <p className="shrink-0 font-semibold tabular-nums">{cop(r.receivedAmount ?? r.amount)}</p>
                      </div>
                       <div className="mt-2 pl-[3.25rem]">
                         {r.status === "recibido" ? (
+                          <>
                           <form action={unmarkIncomeReceivedAction} className="flex items-center justify-end gap-3">
                             <StatusBadge status={b.status} label={b.label} />
                             <input type="hidden" name="scheduleId" value={r.scheduleId} />
@@ -119,6 +132,22 @@ async function Income({ searchParams }: { searchParams: PageProps<"/ingresos">["
                               Deshacer
                             </button>
                           </form>
+                          <form action={updateIncomeReceivedAction} className="mt-2 flex flex-wrap items-center justify-end gap-2">
+                            <input type="hidden" name="scheduleId" value={r.scheduleId} />
+                            <input type="hidden" name="key" value={r.key} />
+                            <input
+                              name="amount"
+                              inputMode="numeric"
+                              required
+                              placeholder={(r.receivedAmount ?? r.amount).toLocaleString("es-CO")}
+                              aria-label={`Monto real que llegó de ${r.name}`}
+                              className="w-28 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-right text-xs tabular-nums dark:border-slate-700 dark:bg-slate-900"
+                            />
+                            <button type="submit" className="rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700">
+                              Corregir monto
+                            </button>
+                          </form>
+                          </>
                         ) : (
                           <form action={markIncomeReceivedAction} className="flex flex-wrap items-center justify-end gap-2">
                             <StatusBadge status={b.status} label={b.label} />
@@ -209,7 +238,7 @@ async function Income({ searchParams }: { searchParams: PageProps<"/ingresos">["
                       plan={{
                         id: p.id, name: p.name, amount: p.amount, frequency: p.frequency,
                         frequencyLabel: FREQUENCY_LABEL[p.frequency], description: describeRule(p.rule),
-                        dayOfMonth: p.dayOfMonth, savePercent: p.savePercent, payments: n, monthTotal: p.amount * n,
+                        dayOfMonth: p.dayOfMonth, savePercent: p.savePercent, purpose: p.purpose === "gastos" ? "gastos" : "sueldo", payments: n, monthTotal: p.amount * n,
                       }}
                     />
                   );
@@ -225,7 +254,7 @@ async function Income({ searchParams }: { searchParams: PageProps<"/ingresos">["
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+    <div className="min-w-0 card sm:p-4">
       <p className="text-xs font-medium text-slate-500">{label}</p>
       <p className="mt-1 text-sm font-bold tabular-nums sm:text-base md:text-lg">{value}</p>
     </div>

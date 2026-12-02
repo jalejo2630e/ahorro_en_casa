@@ -9,6 +9,9 @@ export const categories = sqliteTable("categories", {
   // vivienda | creditos | servicios | alimentacion | suscripciones | otros
   kind: text("kind").notNull().default("otros"),
   color: text("color").notNull().default("#64748b"),
+  // Emoji de la categoría y tope de gasto mensual (vacíos = sin ícono propio / sin tope). Van AL FINAL de la tabla.
+  icon: text("icon"),
+  budget: integer("budget"),
 });
 
 export const transactions = sqliteTable("transactions", {
@@ -79,6 +82,8 @@ export const paymentSchedule = sqliteTable("payment_schedule", {
   // pone endMonth, así los meses anteriores conservan su historial. Van AL FINAL de la tabla.
   startMonth: text("start_month"),
   endMonth: text("end_month"),
+  // Con qué sueldo del mes se paga (1 = el primero, 2 = el segundo…); vacío = se reparte solo por fecha. Va AL FINAL.
+  incomeSlot: integer("income_slot"),
 });
 
 // Pagos efectivos por mes: aquí vive el estado del semáforo
@@ -105,6 +110,9 @@ export const incomeSchedule = sqliteTable("income_schedule", {
   weekday: integer("weekday"), // semanal: 0 = domingo
   savePercent: integer("save_percent").notNull().default(0), // % que se aparta al recibir
   active: integer("active", { mode: "boolean" }).notNull().default(true),
+  // "gastos" = ingreso extra para los gastos de la semana (p. ej. el del domingo para el mercado): no es un sueldo.
+  // Vacío = sueldo. Va AL FINAL de la tabla.
+  purpose: text("purpose"),
 });
 
 // Cada ocurrencia esperada que ya se marcó como recibida.
@@ -118,6 +126,8 @@ export const incomeReceipts = sqliteTable(
       .references(() => incomeSchedule.id),
     occurrence: text("occurrence").notNull(),
     transactionId: integer("transaction_id"),
+    // Si llegó más de lo programado, la diferencia se registra como dinero extra y queda enlazada aquí
+    extraTransactionId: integer("extra_transaction_id"),
   },
   (t) => [uniqueIndex("income_receipts_unique").on(t.scheduleId, t.occurrence)],
 );

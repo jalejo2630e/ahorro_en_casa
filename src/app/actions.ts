@@ -4,14 +4,15 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
   addExpense, addExtraIncome, addIncome, addIncomePlan, addPayment, addSavingsDeposit, removePayment, updateIncomePlan, deactivateIncomePlan, deleteExpense,
-  deleteSavingsDeposit, getSavingsGoal, markIncomeReceived,
-  markPaid, monthOf, toISO, updatePayment, deleteIncomeEntry, setStartMonth, unmarkIncomeReceived, unmarkPaid,
+  deleteSavingsDeposit, getBudget, getSavingsGoal, markIncomeReceived,
+  markPaid, monthOf, toISO, updatePayment, deleteIncomeEntry, setStartMonth, unmarkIncomeReceived, unmarkPaid, updateIncomeReceived,
 } from "@/lib/finance";
 import { cop } from "@/lib/format";
 import { FREQUENCY_LABEL, incomeOccurrences, type Frequency } from "@/lib/income";
 import { requireUser } from "@/lib/auth";
 
-export type FormState = { ok: boolean; message: string } | null;
+// `undoId`: id del gasto recién guardado, para poder deshacerlo desde el aviso
+export type FormState = { ok: boolean; message: string; undoId?: number } | null;
 
 const monthSchema = z.string().regex(/^\d{4}-\d{2}$/);
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -22,6 +23,13 @@ const amountSchema = z
   .pipe(z.number().int().positive("El monto debe ser mayor a cero"));
 
 // Monto opcional al marcar: vacío = el programado; si lo escribes, es lo realmente pagado/recibido
+// Sueldo con el que se paga (1..8); vacío = automático
+const optSlot = z
+  .string()
+  .optional()
+  .transform((s) => (s && s.trim() !== "" ? Number(s) : null))
+  .pipe(z.number().int().min(1).max(8).nullable());
+
 const optAmount = z
   .string()
   .optional()
@@ -55,12 +63,13 @@ export async function updatePaymentAction(_prev: FormState, formData: FormData):
       name: z.string().trim().min(1, "Escribe un nombre").max(120),
       amount: amountSchema,
       day: z.coerce.number().int().min(1, "El día va de 1 a 31").max(31, "El día va de 1 a 31"),
+      slot: optSlot,
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   try {
     updatePayment(parsed.data.scheduleId, {
-      name: parsed.data.name, amount: parsed.data.amount, dayOfMonth: parsed.data.day,
+      name: parsed.data.name, amount: parsed.data.amount, dayOfMonth: parsed.data.day, incomeSlot: parsed.data.slot,
     });
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "No se pudo guardar" };
@@ -79,6 +88,7 @@ export async function addPaymentAction(_prev: FormState, formData: FormData): Pr
       day: z.coerce.number().int().min(1, "El día va de 1 a 31").max(31, "El día va de 1 a 31"),
       category: z.string().max(60).optional(),
       month: monthSchema,
+      slot: optSlot,
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -86,6 +96,7 @@ export async function addPaymentAction(_prev: FormState, formData: FormData): Pr
     addPayment({
       name: parsed.data.name, amount: parsed.data.amount, dayOfMonth: parsed.data.day,
       category: parsed.data.category || undefined, fromMonth: parsed.data.month,
+      incomeSlot: parsed.data.slot,
     });
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "No se pudo crear el pago" };
@@ -120,6 +131,7 @@ export async function updateIncomePlanAction(_prev: FormState, formData: FormDat
       amount: amountSchema,
       savePercent: z.coerce.number().int().min(0, "El ahorro va de 0 a 100").max(100, "El ahorro va de 0 a 100"),
       day: z.string().optional(), // solo viene en los mensuales; vacío = sin día fijo
+      purpose: z.enum(["sueldo", "gastos"]).optional(),
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
@@ -132,7 +144,7 @@ export async function updateIncomePlanAction(_prev: FormState, formData: FormDat
     }
   }
   try {
-    updateIncomePlan(d.id, { name: d.name, amount: d.amount, savePercent: d.savePercent, dayOfMonth });
+    updateIncomePlan(d.id, { name: d.name, amount: d.amount, savePercent: d.savePercent, dayOfMonth, purpose: d.purpose });
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "No se pudo guardar" };
   }
@@ -186,7 +198,7 @@ export async function addExpenseAction(_prev: FormState, formData: FormData): Pr
   const user = await requireUser();
   const parsed = z
     .object({
-      concept: z.string().trim().min(1, "Escribe un concepto").max(120),
+      concept: z.string().trim().max(120).optional(), // vacío = el nombre de la categoría
       amount: amountSchema,
       category: z.string().max(60).optional(),
       date: dateSchema.optional().or(z.literal("")),
@@ -194,15 +206,19 @@ export async function addExpenseAction(_prev: FormState, formData: FormData): Pr
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
-  addExpense({
-    concept: d.concept,
+  const today = toISO(new Date());
+  const date = d.date || today;
+  const t = addExpense({
+    concept: d.concept || d.category || "Gasto",
     amount: d.amount,
     category: d.category || undefined,
-    date: d.date || toISO(new Date()),
+    date,
     userId: user.id,
   });
   refresh();
-  return { ok: true, message: "Gasto registrado" };
+  const b = getBudget(monthOf(date), today);
+  const left = b.budget > 0 ? ` · te quedan ${cop(Math.max(b.remaining, 0))} libres del mes` : "";
+  return { ok: true, message: `Gasto guardado ✓${left}`, undoId: t.id };
 }
 
 /** Dinero extra (regalo, devolución…): suma al presupuesto de gastos diarios. */
@@ -246,6 +262,7 @@ export async function addIncomeAction(_prev: FormState, formData: FormData): Pro
       amount: amountSchema,
       frequency: z.enum(["unica", "diario", "semanal", "quincenal", "mensual"]),
       savePercent: z.coerce.number().min(0, "El % de ahorro va de 0 a 100").max(100, "El % de ahorro va de 0 a 100").default(0),
+      purpose: z.enum(["sueldo", "gastos"]).default("sueldo"),
       date: dateSchema.optional().or(z.literal("")),
       weekday: optInt(0, 6),
       day1: optInt(1, 31),
@@ -272,6 +289,7 @@ export async function addIncomeAction(_prev: FormState, formData: FormData): Pro
     dayOfMonth: d.frequency === "mensual" || d.frequency === "quincenal" ? d.day1 : undefined,
     secondDayOfMonth: d.frequency === "quincenal" ? d.day2 : undefined,
     weekday: d.weekday,
+    purpose: d.purpose,
   });
   const n = incomeOccurrences(
     { frequency: plan.frequency as Frequency, dayOfMonth: plan.dayOfMonth, secondDayOfMonth: plan.secondDayOfMonth, weekday: plan.weekday },
@@ -314,6 +332,21 @@ export async function unmarkPaidAction(formData: FormData): Promise<void> {
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) throw new Error("Datos inválidos");
   unmarkPaid(parsed.data.scheduleId, parsed.data.month);
+  refresh();
+}
+
+/** Corrige cuánto llegó realmente de un ingreso ya recibido: lo que pase de lo programado cuenta como extra. */
+export async function updateIncomeReceivedAction(formData: FormData): Promise<void> {
+  await requireUser();
+  const parsed = z
+    .object({
+      scheduleId: z.coerce.number().int().positive(),
+      key: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      amount: amountSchema,
+    })
+    .safeParse(Object.fromEntries(formData));
+  if (!parsed.success) throw new Error("Datos inválidos");
+  updateIncomeReceived(parsed.data.scheduleId, parsed.data.key, parsed.data.amount);
   refresh();
 }
 

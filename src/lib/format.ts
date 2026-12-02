@@ -34,3 +34,23 @@ export const MEDAL_LABEL = {
   bronce: "🥉 Medalla de bronce",
   ninguna: "Sin medalla todavía",
 } as const;
+
+// Emojis para elegir en una categoría
+export const CATEGORY_ICONS = [
+  "🛒", "🍔", "🍕", "☕", "🚌", "⛽", "🏠", "💡", "📱", "🌐", "💊", "🏥",
+  "🎓", "👕", "🎉", "🎬", "📺", "🎮", "🐶", "🎁", "💳", "🏦", "✈️", "🧴",
+  "🔧", "🚗", "👶", "💼", "🏋️", "🌱", "🧾", "🏷️",
+];
+const ICON_BY_WORD: [RegExp, string][] = [
+  [/mercado|supermerc|aliment|comida|restaur/, "🛒"], [/transp|gasolina|bus|taxi|uber|moto/, "🚌"],
+  [/arriend|vivienda|hipotec|casa|hogar/, "🏠"], [/luz|agua|gas|energ|servicio/, "💡"], [/internet|celular|plan|telef/, "📱"],
+  [/salud|medic|farmac|eps/, "💊"], [/suscrip|netflix|spotify|stream/, "📺"], [/cr[eé]dit|deuda|tarjeta|cuota|pr[eé]stamo/, "💳"],
+  [/educ|colegio|univers|curso/, "🎓"], [/ropa|vestid/, "👕"], [/ocio|salida|entreten|fiesta/, "🎉"],
+  [/mascota|perro|gato/, "🐶"], [/regalo/, "🎁"], [/ahorro/, "🐷"],
+];
+/** Ícono de una categoría: el que elegiste o, si no hay, uno según su nombre. */
+export function iconFor(name: string | null | undefined, icon?: string | null): string {
+  if (icon) return icon;
+  const n = (name ?? "").toLowerCase();
+  return ICON_BY_WORD.find(([re]) => re.test(n))?.[1] ?? "🏷️";
+}

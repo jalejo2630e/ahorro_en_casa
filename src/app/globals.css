@@ -1,20 +1,21 @@
 @import "tailwindcss";
 
+/* Paleta alegre: fondo claro con tinte, tarjetas blancas muy redondeadas, colores vivos por tema */
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f1f5fb;
+  --foreground: #1e2a4a;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-nunito);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #020617;
-    --foreground: #e2e8f0;
+    --background: #0b1020;
+    --foreground: #e6ebff;
   }
 }
 
@@ -35,8 +36,46 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-nunito), system-ui, sans-serif;
 }
+
+/* Botones y campos de todas las pantallas, más redondeados y suaves */
+input, select, textarea {
+  border-radius: 0.75rem;
+}
+button[type="submit"] {
+  border-radius: 0.75rem;
+}
+
+/* Tarjetas */
+.card {
+  border-radius: 1.5rem;
+  background: #fff;
+  padding: 1rem;
+  box-shadow: 0 1px 2px rgb(30 42 74 / 0.04), 0 6px 20px -8px rgb(30 42 74 / 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  .card { background: #151c33; box-shadow: none; }
+}
+
+/* Cabecera con degradado (resumen del mes) */
+.hero {
+  background: linear-gradient(135deg, #10b981 0%, #0ea5e9 100%);
+  color: #fff;
+  border-radius: 1.75rem;
+  box-shadow: 0 14px 30px -12px rgb(14 165 233 / 0.55);
+}
+.hero-neg {
+  background: linear-gradient(135deg, #f43f5e 0%, #f97316 100%);
+  box-shadow: 0 14px 30px -12px rgb(244 63 94 / 0.55);
+}
+
+/* Menú de "+" del centro */
+@keyframes pop {
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.pop { animation: pop 0.18s ease-out both; }
 
 /* Paleta de las gráficas (validada: contraste y distinción para daltonismo, en claro y oscuro) */
 .viz {

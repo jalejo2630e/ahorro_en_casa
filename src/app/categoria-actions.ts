@@ -7,15 +7,23 @@ import { addCategory, deleteCategory, updateCategory } from "@/lib/finance";
 import type { FormState } from "./actions";
 
 const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Elige un color");
+const optBudget = z
+  .string()
+  .optional()
+  .transform((s) => (s && s.trim() !== "" ? Number(s.replace(/\D/g, "")) : null))
+  .pipe(z.number().int().min(0).max(1_000_000_000).nullable());
+const iconSchema = z.string().max(16).optional();
 const refresh = () => revalidatePath("/", "layout");
 const failure = (e: unknown, fallback: string): FormState => ({ ok: false, message: e instanceof Error ? e.message : fallback });
 
 export async function addCategoryAction(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireUser();
-  const parsed = z.object({ name: z.string(), color: colorSchema }).safeParse(Object.fromEntries(formData));
+  const parsed = z
+    .object({ name: z.string(), color: colorSchema, icon: iconSchema, budget: optBudget })
+    .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   try {
-    addCategory(parsed.data.name, parsed.data.color);
+    addCategory(parsed.data.name, parsed.data.color, parsed.data.icon, parsed.data.budget);
   } catch (e) {
     return failure(e, "No se pudo crear la categoría");
   }
@@ -26,11 +34,13 @@ export async function addCategoryAction(_prev: FormState, formData: FormData): P
 export async function updateCategoryAction(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireUser();
   const parsed = z
-    .object({ id: z.coerce.number().int().positive(), name: z.string(), color: colorSchema })
+    .object({ id: z.coerce.number().int().positive(), name: z.string(), color: colorSchema, icon: iconSchema, budget: optBudget })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   try {
-    updateCategory(parsed.data.id, { name: parsed.data.name, color: parsed.data.color });
+    updateCategory(parsed.data.id, {
+      name: parsed.data.name, color: parsed.data.color, icon: parsed.data.icon ?? "", budget: parsed.data.budget,
+    });
   } catch (e) {
     return failure(e, "No se pudo guardar");
   }

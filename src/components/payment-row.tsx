@@ -1,6 +1,6 @@
 import { markPaidAction, unmarkPaidAction } from "@/app/actions";
 import { daysInMonth, monthOf } from "@/lib/dates";
-import { cop } from "@/lib/format";
+import { cop, iconFor } from "@/lib/format";
 import type { getPayments } from "@/lib/finance";
 import { PaymentName } from "./rename-payment";
 import { StatusBadge } from "./status-badge";
@@ -33,12 +33,16 @@ export function PaymentRow({ p, month, today }: { p: Payment; month: string; tod
           <p className="text-[10px] uppercase text-slate-500">día</p>
         </div>
         <div className="min-w-0 flex-1">
-          <PaymentName id={p.id} name={p.name} amount={p.amount} day={p.dayOfMonth} month={month} />
+          <PaymentName id={p.id} name={p.name} amount={p.amount} day={p.dayOfMonth} month={month} slot={p.incomeSlot} />
           <p className="text-xs text-slate-500">
-            {p.category ?? "Sin categoría"} · {when(p)}
+            {iconFor(p.category, p.categoryIcon)} {p.category ?? "Sin categoría"} · {when(p)}
             {p.priority === "critica" && <span className="font-semibold text-red-600"> · crítica</span>}
           </p>
-          {p.fundingSource && <p className="text-xs text-slate-400">Se paga con: {p.fundingSource}</p>}
+          {p.incomeSlot != null ? (
+            <p className="text-xs font-semibold text-sky-600">💼 Se paga con el sueldo {p.incomeSlot}</p>
+          ) : (
+            p.fundingSource && <p className="text-xs text-slate-400">Se paga con: {p.fundingSource}</p>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <p className="font-semibold tabular-nums">{cop(p.effectiveAmount)}</p>

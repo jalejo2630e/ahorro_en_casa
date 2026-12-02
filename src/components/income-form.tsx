@@ -24,6 +24,8 @@ export function IncomeForm({ month }: { month: string }) {
   const [weekday, setWeekday] = useState("0");
   const [day1, setDay1] = useState("");
   const [day2, setDay2] = useState("");
+  // Un ingreso semanal suele ser para los gastos de la semana (mercado…), no un sueldo; se puede cambiar
+  const [purpose, setPurpose] = useState("sueldo");
 
   const value = Number(amount.replace(/\D/g, "")) || 0;
   const count =
@@ -49,11 +51,30 @@ export function IncomeForm({ month }: { month: string }) {
 
       <div>
         <label className={label} htmlFor="i-freq">¿Cómo lo recibes?</label>
-        <select id="i-freq" name="frequency" className={input} value={freq} onChange={(e) => setFreq(e.target.value as Choice)}>
+        <select id="i-freq" name="frequency" className={input} value={freq} onChange={(e) => {
+          const f = e.target.value as Choice;
+          setFreq(f);
+          setPurpose(f === "semanal" || f === "diario" ? "gastos" : "sueldo");
+        }}>
           {OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
         <p className="mt-1 text-xs text-slate-500">{hint}</p>
       </div>
+
+      {freq !== "unica" && (
+        <div>
+          <label className={label} htmlFor="i-purpose">¿Qué tipo de ingreso es?</label>
+          <select id="i-purpose" name="purpose" className={input} value={purpose} onChange={(e) => setPurpose(e.target.value)}>
+            <option value="sueldo">💼 Sueldo (paga mis pagos fijos)</option>
+            <option value="gastos">🛒 Ingreso extra para gastos (mercado, semana…)</option>
+          </select>
+          <p className="mt-1 text-xs text-slate-500">
+            {purpose === "gastos"
+              ? "No cuenta como sueldo: se ve aparte, con cuánto usaste de él en la semana y cuánto quedó."
+              : "Se reparte entre tus pagos fijos y se ve en “Qué paga cada sueldo”."}
+          </p>
+        </div>
+      )}
 
       <div>
         <label className={label} htmlFor="i-amount">

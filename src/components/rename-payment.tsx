@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { removePaymentAction, updatePaymentAction } from "@/app/actions";
 import { monthLabel } from "@/lib/format";
+import { SlotSelect } from "./forms";
 
 const field =
   "w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900";
@@ -12,8 +13,8 @@ const field =
  * meses; lo ya pagado conserva su monto real) y, con confirmación, quitar el pago desde el mes que estás viendo.
  */
 export function PaymentName({
-  id, name, amount, day, month,
-}: { id: number; name: string; amount: number; day: number; month: string }) {
+  id, name, amount, day, month, slot,
+}: { id: number; name: string; amount: number; day: number; month: string; slot?: number | null }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [state, action, pending] = useActionState(
@@ -74,6 +75,10 @@ export function PaymentName({
             />
           </label>
         </div>
+        <label className="block text-xs font-medium">
+          Se paga con
+          <SlotSelect value={slot} className={`${field} mt-0.5`} />
+        </label>
         <p className="text-[11px] text-slate-500">Vale para todos los meses. Lo que ya pagaste no cambia.</p>
         <div className="flex flex-wrap items-center gap-2">
           <button

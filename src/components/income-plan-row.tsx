@@ -9,7 +9,7 @@ const field =
 
 type Plan = {
   id: number; name: string; amount: number; frequency: string; frequencyLabel: string; description: string;
-  dayOfMonth: number | null; savePercent: number; payments: number; monthTotal: number;
+  dayOfMonth: number | null; savePercent: number; payments: number; monthTotal: number; purpose: "sueldo" | "gastos";
 };
 
 /** Un ingreso programado con ✎ para editar nombre, monto, % de ahorro y (si es mensual) el día de cobro. */
@@ -44,6 +44,13 @@ export function IncomePlanRow({ plan }: { plan: Plan }) {
               <input name="savePercent" type="number" min={0} max={100} defaultValue={plan.savePercent} inputMode="numeric" className={`${field} mt-0.5 text-right tabular-nums`} />
             </label>
           </div>
+          <label className="block text-xs font-medium">
+            Tipo de ingreso
+            <select name="purpose" defaultValue={plan.purpose} className={`${field} mt-0.5`}>
+              <option value="sueldo">💼 Sueldo (paga mis pagos fijos)</option>
+              <option value="gastos">🛒 Ingreso extra para gastos (mercado, semana…)</option>
+            </select>
+          </label>
           {monthly ? (
             <label className="block text-xs font-medium">
               Día de cobro (1–31, vacío = sin día fijo)
@@ -82,7 +89,7 @@ export function IncomePlanRow({ plan }: { plan: Plan }) {
           </button>
         </p>
         <p className="text-xs text-slate-500">
-          {plan.frequencyLabel} · {plan.description} · {cop(plan.amount)} c/u
+          {plan.purpose === "gastos" ? "🛒 Para gastos" : "💼 Sueldo"} · {plan.frequencyLabel} · {plan.description} · {cop(plan.amount)} c/u
           {plan.savePercent > 0 && ` · ${plan.savePercent}% al ahorro`}
         </p>
       </div>

@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { pushSubscriptions, settings } from "@/db/schema";
 import { daysBetween } from "./dates";
 import { cop } from "./format";
-import { getPayments, monthOf, toISO } from "./finance";
+import { getBudget, getCategoryBudgets, getIncomePlan, getPayments, monthOf, toISO } from "./finance";
 
 // web-push es CommonJS: según el empaquetador, sus funciones llegan en `default` o directamente.
 const webpush: typeof webpushModule = (webpushModule as unknown as { default?: typeof webpushModule }).default ?? webpushModule;
@@ -112,6 +112,59 @@ export function dueItems(today: string): DueItem[] {
   );
 }
 
+/** Aviso de "hoy te toca recibir…" con los ingresos de hoy que todavía no se han anotado. */
+export function composeIncomeReminder(items: { name: string; amount: number }[]): PushPayload | null {
+  if (items.length === 0) return null;
+  return {
+    title: items.length === 1 ? `Hoy te toca recibir ${items[0].name}` : `Hoy te tocan ${items.length} ingresos`,
+    body: items.map((i) => `${i.name} ${cop(i.amount)}`).join("\n") + "\n¿Ya llegó? Anota cuánto fue en realidad.",
+    url: "/ingresos",
+    tag: "ingresos-del-dia",
+  };
+}
+
+export function incomeDueToday(today: string) {
+  return getIncomePlan(monthOf(today), today)
+    .filter((r) => r.date === today && r.status !== "recibido")
+    .map((r) => ({ name: r.name, amount: r.amount }));
+}
+
+// ---------- Topes: avisar al llegar al 80% y al pasarse ----------
+export type BudgetItem = { name: string; icon?: string | null; pct: number; spent: number; budget: number };
+const level = (pct: number) => (pct >= 1 ? 100 : pct >= 0.8 ? 80 : 0);
+
+export function composeBudgetAlert(i: BudgetItem, lvl: number): PushPayload {
+  return {
+    title: lvl >= 100 ? `Te pasaste del tope de ${i.name}` : `Vas en el 80% del tope de ${i.name}`,
+    body: `${i.icon ? i.icon + " " : ""}${cop(i.spent)} de ${cop(i.budget)} este mes.`,
+    url: "/gastos",
+    tag: `tope-${i.name}`,
+  };
+}
+
+/** Avisa (una vez por nivel y por mes) de las categorías con tope y del total libre del mes. */
+export async function runBudgetAlerts(now: Date = new Date(), send?: Sender) {
+  if (now.getHours() < SEND_FROM_HOUR || listSubscriptions().length === 0) return 0;
+  const today = toISO(now);
+  const month = monthOf(today);
+  const b = getBudget(month, today);
+  const items: { key: string; item: BudgetItem }[] = getCategoryBudgets(month).map((c) => ({
+    key: `push_budget_${month}_c${c.id}`, item: { name: c.name, icon: c.icon, pct: c.pct, spent: c.spent, budget: c.budget },
+  }));
+  if (b.pool > 0) items.push({ key: `push_budget_${month}_all`, item: { name: "gastos del mes", pct: b.usedPct, spent: b.spent, budget: b.pool } });
+  let sent = 0;
+  for (const { key, item } of items) {
+    const lvl = level(item.pct);
+    const prev = Number(db.select().from(settings).where(eq(settings.key, key)).get()?.value ?? 0);
+    if (lvl <= prev) continue;
+    // Se anota ANTES de enviar: si falla no se repite en bucle
+    db.insert(settings).values({ key, value: String(lvl) }).onConflictDoUpdate({ target: settings.key, set: { value: String(lvl) } }).run();
+    await sendToAll(composeBudgetAlert(item, lvl), send);
+    sent++;
+  }
+  return sent;
+}
+
 // ---------- Una vez al día ----------
 const LAST_KEY = "push_last_sent";
 
@@ -123,11 +176,16 @@ export async function runDailyReminder(now: Date = new Date(), send?: Sender) {
   const last = db.select().from(settings).where(eq(settings.key, LAST_KEY)).get()?.value;
   if (last === today) return null;
 
-  const msg = composeReminder(dueItems(today));
+  const msgs = [composeReminder(dueItems(today)), composeIncomeReminder(incomeDueToday(today))].filter((m): m is PushPayload => !!m);
   // Se anota ANTES de enviar: si algo falla no se repite en bucle cada 15 minutos.
   db.insert(settings).values({ key: LAST_KEY, value: today }).onConflictDoUpdate({ target: settings.key, set: { value: today } }).run();
-  if (!msg) return { sent: 0, removed: 0, failed: 0, configured: true, skipped: "sin pagos por vencer" };
-  return sendToAll(msg, send);
+  if (msgs.length === 0) return { sent: 0, removed: 0, failed: 0, configured: true, skipped: "nada por avisar" };
+  const total = { sent: 0, removed: 0, failed: 0, configured: true };
+  for (const m of msgs) {
+    const r = await sendToAll(m, send);
+    total.sent += r.sent; total.removed += r.removed; total.failed += r.failed; total.configured = r.configured;
+  }
+  return total;
 }
 
 const g = globalThis as unknown as { pushSchedulerStarted?: boolean };
@@ -139,6 +197,7 @@ export function startPushScheduler() {
   const run = () =>
     runDailyReminder()
       .then((r) => r && console.log("[avisos]", JSON.stringify(r)))
+      .then(() => runBudgetAlerts())
       .catch((e) => console.error("[avisos] falló:", e instanceof Error ? e.message : e));
   setTimeout(run, 30_000).unref();
   setInterval(run, CHECK_EVERY_MS).unref();

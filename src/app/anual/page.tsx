@@ -1,3 +1,4 @@
+import { PageHero } from "@/components/page-hero";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -34,23 +35,20 @@ async function Year({ searchParams }: { searchParams: PageProps<"/anual">["searc
 
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold">Año {year}</h1>
-          <p className="text-sm text-slate-500">
-            Ahorrado {cop(totals.saved)} · Pagado {cop(totals.paid)} de {cop(totals.obligations)}
-          </p>
+      <PageHero
+        tone="teal" icon="📊" title={`Año ${year}`} big={cop(totals.saved)}
+        sub={`Ahorrado · pagado ${cop(totals.paid)} de ${cop(totals.obligations)} en obligaciones`}
+      >
+        <div className="mt-3 flex gap-2 text-sm font-bold">
+          <Link href={`/anual?anio=${year - 1}`} aria-label="Año anterior" className="rounded-full bg-white/25 px-3.5 py-1.5">‹ {year - 1}</Link>
+          <Link href="/anual" className="rounded-full bg-white/25 px-3.5 py-1.5">Este año</Link>
+          <Link href={`/anual?anio=${year + 1}`} aria-label="Año siguiente" className="rounded-full bg-white/25 px-3.5 py-1.5">{year + 1} ›</Link>
         </div>
-        <div className="flex gap-1 text-sm font-medium">
-          <Link href={`/anual?anio=${year - 1}`} aria-label="Año anterior" className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700">←</Link>
-          <Link href="/anual" className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700">Este año</Link>
-          <Link href={`/anual?anio=${year + 1}`} aria-label="Año siguiente" className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700">→</Link>
-        </div>
-      </header>
+      </PageHero>
 
       <section
         aria-label="Fecha de inicio"
-        className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+        className="card"
       >
         <form action={setStartMonthAction} className="flex flex-wrap items-end gap-3">
           <div>

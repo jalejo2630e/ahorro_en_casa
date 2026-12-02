@@ -15,7 +15,7 @@ export function YearChart({ months, year }: { months: Month[]; year: number }) {
   return (
     <section
       aria-label={`Ingresos y gastos por mes de ${year}`}
-      className="viz rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+      className="viz card"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-semibold">Ingresos y gastos por mes</h2>

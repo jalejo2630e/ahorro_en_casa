@@ -2,17 +2,18 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { BeforeStartNotice } from "@/components/before-start";
+import { IncomeBuckets } from "@/components/income-buckets";
 import { MonthTabs } from "@/components/month-tabs";
-import { PaymentRow } from "@/components/payment-row";
-import { cop, MEDAL_LABEL, monthLabel, pct } from "@/lib/format";
+import { QuickPayRow } from "@/components/quick-pay";
+import { WeeklyIncomes } from "@/components/weekly-incomes";
+import { cop, iconFor, MEDAL_LABEL, monthLabel, pct } from "@/lib/format";
+import { CategoryBudgets } from "@/components/category-budgets";
+import { OpenQuick } from "@/components/quick-add";
 import {
-  getBudget, getExpensesByCategory, getPayments, getSavingsGoal, getStartMonth, getSummary, monthOf, parseMonth,
-  toISO,
-  upcomingPayments,
+  getBudget, getCategoryBudgets, getExpensesByCategory, getIncomeBuckets, getWeeklyIncomes, getPayments, getSavingsGoal, getStartMonth, getSummary,
+  monthOf, parseMonth, toISO, upcomingPayments,
 } from "@/lib/finance";
 import { requireUser } from "@/lib/auth";
-
-const card = "rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900";
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
@@ -34,7 +35,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   if (month < start) {
     return (
       <>
-        <header><h1 className="text-2xl font-bold">Resumen de {monthLabel(month)}</h1></header>
+        <header><h1 className="text-2xl font-extrabold">Resumen de {monthLabel(month)}</h1></header>
         <MonthTabs path="/" month={month} todayMonth={monthOf(today)} />
         <BeforeStartNotice month={month} start={start} />
       </>
@@ -47,76 +48,138 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const next = isCurrent
     ? upcomingPayments(7, today)
     : getPayments(month, today).filter((p) => p.status !== "pagado").slice(0, 8);
-
   const b = getBudget(month, today);
-  const stats = [
-    { label: "Ingresos", value: cop(s.incomeBase), hint: `recibido ${cop(s.income)}`, href: `/ingresos?mes=${month}` },
-    { label: "Pagos obligatorios", value: cop(s.paidObligations), hint: `de ${cop(s.obligationsTotal)}`, href: `/pagos?mes=${month}` },
-    {
-      label: "Gastos diarios", value: cop(s.dailyExpenses), href: `/gastos?mes=${month}`,
-      hint: b.budget <= 0
-        ? "sin dinero libre"
-        : isCurrent
-          ? `hoy puedes gastar ${cop(b.availableToday)}`
-          : `${pct(b.usedPct)} de lo libre`,
-    },
-    { label: "Margen disponible", value: cop(s.margin), hint: `tasa de ahorro ${pct(s.savingsRate)}`, negative: s.margin < 0 },
+  const buckets = getIncomeBuckets(month, today);
+  const neg = s.margin < 0;
+
+  const chips = [
+    { label: "Ingresos", value: cop(s.incomeBase), hint: `recibido ${cop(s.income)}`, icon: "💵", href: `/ingresos?mes=${month}` },
+    { label: "Pagos fijos", value: cop(s.obligationsTotal), hint: `pagado ${cop(s.paidObligations)}`, icon: "🧾", href: `/pagos?mes=${month}` },
+    { label: "Gastos", value: cop(s.dailyExpenses), hint: "del día a día", icon: "🛍️", href: `/gastos?mes=${month}` },
   ];
+  const quick: { label: string; icon: string; color: string; href: string; sheet?: "gasto" | "ahorro" }[] = [
+    { label: "Gasto", icon: "🛍️", color: "#f43f5e", href: `/gastos?mes=${month}#registrar`, sheet: "gasto" },
+    { label: "Ingreso", icon: "💵", color: "#0ea5e9", href: `/ingresos?mes=${month}#registrar` },
+    { label: "Pago fijo", icon: "🧾", color: "#f59e0b", href: `/pagos?mes=${month}&nuevo=1#nuevo` },
+    { label: "Ahorro", icon: "🐷", color: "#8b5cf6", href: `/ahorro?mes=${month}#registrar`, sheet: "ahorro" },
+  ];
+  // En qué se va el ingreso del mes
+  const flow = [
+    { label: "Pagos fijos", value: s.obligationsTotal, color: "#f59e0b" },
+    { label: "Gastos", value: s.dailyExpenses, color: "#f43f5e" },
+    { label: "Ahorro", value: s.deposited, color: "#8b5cf6" },
+    { label: "Libre", value: Math.max(s.margin, 0), color: "#10b981" },
+  ];
+  const flowTotal = flow.reduce((a, x) => a + x.value, 0);
 
   return (
     <>
-      <header>
-        <h1 className="text-2xl font-bold">Resumen de {monthLabel(month)}</h1>
-        <p className="text-sm text-slate-500">Hoy es {today}</p>
+      <header className="flex items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-extrabold">Hola 👋</h1>
+          <p className="text-sm text-slate-500">{monthLabel(month)} · hoy es {today}</p>
+        </div>
+        <Link href="/cuenta" aria-label="Cuenta" className="grid size-11 place-items-center rounded-full bg-white text-xl shadow-sm dark:bg-[#151c33]">👤</Link>
       </header>
 
       <MonthTabs path="/" month={month} todayMonth={monthOf(today)} />
 
-      <section aria-label="Resumen" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {stats.map((x) => {
+      <section aria-label="Total libre" className={`hero ${neg ? "hero-neg" : ""} p-5`}>
+        <p className="text-sm font-bold opacity-90">Total libre del mes</p>
+        <p className="mt-1 text-4xl font-extrabold tabular-nums md:text-5xl">{cop(s.margin)}</p>
+        <p className="mt-1 text-xs font-semibold opacity-90">
+          Lo que te queda después de pagos fijos, gastos y ahorro{neg ? " — te estás pasando" : ""}
+        </p>
+        {b.budget > 0 && isCurrent && (
+          <Link href={`/gastos?mes=${month}#registrar`} className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/25 px-3.5 py-1.5 text-sm font-bold backdrop-blur">
+            Hoy puedes gastar {cop(Math.max(b.availableToday, 0))} →
+          </Link>
+        )}
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {chips.map((c) => (
+            <Link key={c.label} href={c.href} className="rounded-2xl bg-white/20 p-2.5 backdrop-blur">
+              <p className="text-[11px] font-bold opacity-90">{c.icon} {c.label}</p>
+              <p className="truncate text-sm font-extrabold tabular-nums md:text-base">{c.value}</p>
+              <p className="truncate text-[10px] opacity-80">{c.hint}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section aria-label="Agregar" className="grid grid-cols-4 gap-3">
+        {quick.map((q) => {
           const body = (
             <>
-              <p className="text-xs font-medium text-slate-500">{x.label}</p>
-              <p className={`mt-1 text-lg font-bold tabular-nums md:text-xl ${x.negative ? "text-red-600" : ""}`}>{x.value}</p>
-              {x.hint && <p className="text-[11px] text-slate-500">{x.hint}</p>}
+              <span aria-hidden className="grid size-14 place-items-center rounded-full text-2xl text-white shadow-md" style={{ background: q.color }}>{q.icon}</span>
+              {q.label}
             </>
           );
-          return x.href ? (
-            <Link key={x.label} href={x.href} className={`${card} block hover:border-emerald-500`}>{body}</Link>
+          const cls = "flex flex-col items-center gap-1.5 text-xs font-bold";
+          return q.sheet ? (
+            <OpenQuick key={q.label} kind={q.sheet} className={cls}>{body}</OpenQuick>
           ) : (
-            <div key={x.label} className={card}>{body}</div>
+            <Link key={q.label} href={q.href} className={cls}>{body}</Link>
           );
         })}
       </section>
 
-      <section className={card} aria-label="Reto de ahorro">
+      <IncomeBuckets buckets={buckets} month={month} />
+
+      <WeeklyIncomes weeks={getWeeklyIncomes(month, today)} month={month} />
+
+      {flowTotal > 0 && (
+        <section className="card" aria-label="A dónde se va el dinero">
+          <h2 className="mb-3 text-lg font-extrabold">¿A dónde se va el dinero?</h2>
+          <div
+            className="flex h-4 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+            role="img"
+            aria-label={flow.map((x) => `${x.label} ${pct(x.value / flowTotal)}`).join(", ")}
+          >
+            {flow.map((x) => <div key={x.label} style={{ width: `${(x.value / flowTotal) * 100}%`, background: x.color }} />)}
+          </div>
+          <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+            {flow.map((x) => (
+              <li key={x.label} className="flex items-center gap-2">
+                <span aria-hidden className="size-3 rounded-full" style={{ background: x.color }} />
+                <span className="flex-1 font-semibold">{x.label}</span>
+                <span className="tabular-nums text-slate-500">{cop(x.value)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <CategoryBudgets budgets={getCategoryBudgets(month)} hint />
+
+      <section className="card" aria-label="Reto de ahorro">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold">Reto de ahorro</h2>
-          <span className="flex items-center gap-3 text-sm font-medium">
-            {MEDAL_LABEL[goal.medal]}
-            <Link href={`/ahorro?mes=${month}`} className="text-emerald-600">Registrar ahorro</Link>
-          </span>
+          <h2 className="text-lg font-extrabold">🐷 Reto de ahorro</h2>
+          <Link href={`/ahorro?mes=${month}#registrar`} className="rounded-full bg-violet-100 px-3 py-1 text-sm font-bold text-violet-700 dark:bg-violet-950 dark:text-violet-300">+ Ahorrar</Link>
         </div>
+        <p className="text-sm font-semibold text-slate-500">{MEDAL_LABEL[goal.medal]}</p>
         <Bar label="Meta mensual" value={goal.saved} target={goal.monthlyTarget} progress={goal.monthlyProgress} />
         <Bar label="Meta anual" value={goal.yearSaved} target={goal.yearlyTarget} progress={goal.yearlyProgress} />
       </section>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <section className={card} aria-label="Gastos por categoría">
-          <h2 className="mb-3 font-semibold">Gastos por categoría</h2>
+        <section className="card" aria-label="Gastos por categoría">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-extrabold">Gastos por categoría</h2>
+            <Link href={`/gastos?mes=${month}`} className="text-sm font-bold text-sky-600">Ver →</Link>
+          </div>
           <Donut data={cats} />
         </section>
 
-        <section className={card} aria-label="Próximos pagos">
+        <section className="card" aria-label="Próximos pagos">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">{isCurrent ? "Próximos 7 días" : "Pendientes del mes"}</h2>
-            <Link href={`/pagos?mes=${month}`} className="text-sm font-medium text-emerald-600">Ver pagos</Link>
+            <h2 className="text-lg font-extrabold">{isCurrent ? "Próximos 7 días" : "Pendientes del mes"}</h2>
+            <Link href={`/pagos?mes=${month}`} className="text-sm font-bold text-sky-600">Ver pagos →</Link>
           </div>
           {next.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">{isCurrent ? "Nada pendiente esta semana 🎉" : "Nada pendiente este mes 🎉"}</p>
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {next.map((p) => <PaymentRow key={p.id} p={p} month={month} today={today} />)}
+              {next.map((p) => <QuickPayRow key={p.id} p={p} month={month} />)}
             </ul>
           )}
         </section>
@@ -129,7 +192,7 @@ function Bar({ label, value, target, progress }: { label: string; value: number;
   return (
     <div className="mt-4">
       <div className="mb-1 flex justify-between text-sm">
-        <span>{label}</span>
+        <span className="font-semibold">{label}</span>
         <span className="tabular-nums text-slate-500">{cop(value)} / {cop(target)}</span>
       </div>
       <div
@@ -138,15 +201,15 @@ function Bar({ label, value, target, progress }: { label: string; value: number;
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(progress * 100)}
-        className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+        className="h-3 overflow-hidden rounded-full bg-violet-100 dark:bg-violet-950"
       >
-        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${progress * 100}%` }} />
+        <div className="h-full rounded-full bg-violet-500" style={{ width: `${progress * 100}%` }} />
       </div>
     </div>
   );
 }
 
-function Donut({ data }: { data: { category: string; color: string; total: number }[] }) {
+function Donut({ data }: { data: { category: string; color: string; icon: string | null; total: number }[] }) {
   const total = data.reduce((a, d) => a + d.total, 0);
   if (total === 0) {
     return <p className="py-6 text-center text-sm text-slate-500">Aún no hay gastos este mes.</p>;
@@ -166,8 +229,8 @@ function Donut({ data }: { data: { category: string; color: string; total: numbe
       <ul className="w-full space-y-1.5 text-sm">
         {data.map((d) => (
           <li key={d.category} className="flex items-center gap-2">
-            <span aria-hidden className="size-3 rounded-sm" style={{ background: d.color }} />
-            <span className="flex-1">{d.category}</span>
+            <span aria-hidden className="grid size-7 place-items-center rounded-full text-sm" style={{ background: `${d.color}33` }}>{iconFor(d.category, d.icon)}</span>
+            <span className="flex-1 font-semibold">{d.category}</span>
             <span className="tabular-nums text-slate-500">{cop(d.total)} · {pct(d.total / total)}</span>
           </li>
         ))}

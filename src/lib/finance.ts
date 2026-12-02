@@ -8,6 +8,8 @@ import { daysBetween, daysInMonth, dueDate, monthOf } from "./dates";
 import { shiftMonth } from "./format";
 import { incomeOccurrences, type IncomeRule } from "./income";
 
+export type IncomePurpose = "sueldo" | "gastos";
+
 export type IncomeStatus = "recibido" | "pendiente" | "atrasado";
 
 export type Semaphore = "pagado" | "pendiente" | "urgente";
@@ -66,7 +68,9 @@ export function getPayments(month: string, today: string) {
       dayOfMonth: paymentSchedule.dayOfMonth,
       priority: paymentSchedule.priority,
       fundingSource: paymentSchedule.fundingSource,
+      incomeSlot: paymentSchedule.incomeSlot,
       category: categories.name,
+      categoryIcon: categories.icon,
       paidAt: paymentStatus.paidAt,
       paidAmount: transactions.amount, // lo que realmente se pagó (puede diferir del programado)
     })
@@ -161,9 +165,15 @@ export function markPaid(
  */
 export function updatePayment(
   scheduleId: number,
-  changes: { name?: string; amount?: number; dayOfMonth?: number },
+  changes: { name?: string; amount?: number; dayOfMonth?: number; incomeSlot?: number | null },
 ) {
-  const set: { name?: string; amount?: number; dayOfMonth?: number } = {};
+  const set: { name?: string; amount?: number; dayOfMonth?: number; incomeSlot?: number | null } = {};
+  if (changes.incomeSlot !== undefined) {
+    if (changes.incomeSlot !== null && (!Number.isInteger(changes.incomeSlot) || changes.incomeSlot < 1 || changes.incomeSlot > 8)) {
+      throw new Error("El sueldo va de 1 a 8.");
+    }
+    set.incomeSlot = changes.incomeSlot;
+  }
   if (changes.name !== undefined) {
     const name = changes.name.trim();
     if (!name || name.length > 120) throw new Error("Escribe un nombre (hasta 120 caracteres).");
@@ -195,8 +205,11 @@ export function updatePayment(
 
 /** Crea una obligación nueva. Existe desde `fromMonth` (así no aparece como vencida en meses anteriores). */
 export function addPayment(input: {
-  name: string; amount: number; dayOfMonth: number; category?: string; fromMonth: string;
+  name: string; amount: number; dayOfMonth: number; category?: string; fromMonth: string; incomeSlot?: number | null;
 }) {
+  if (input.incomeSlot != null && (!Number.isInteger(input.incomeSlot) || input.incomeSlot < 1 || input.incomeSlot > 8)) {
+    throw new Error("El sueldo va de 1 a 8.");
+  }
   const name = input.name.trim();
   if (!name || name.length > 120) throw new Error("Escribe un nombre (hasta 120 caracteres).");
   if (!Number.isInteger(input.amount) || input.amount <= 0) throw new Error("El monto debe ser mayor a cero.");
@@ -213,6 +226,7 @@ export function addPayment(input: {
       : undefined;
     return tx.insert(paymentSchedule).values({
       name, amount: input.amount, dayOfMonth: input.dayOfMonth, categoryId: cat?.id ?? null,
+      incomeSlot: input.incomeSlot ?? null,
       startMonth: input.fromMonth, // importKey queda vacío: `db:import` no lo toca
     }).returning().get();
   });
@@ -343,7 +357,7 @@ export function listIncomePlans() {
 
 export function addIncomePlan(input: {
   name: string; amount: number; frequency: IncomeRule["frequency"];
-  dayOfMonth?: number; secondDayOfMonth?: number; weekday?: number; savePercent?: number;
+  dayOfMonth?: number; secondDayOfMonth?: number; weekday?: number; savePercent?: number; purpose?: IncomePurpose;
 }) {
   if (!Number.isInteger(input.amount) || input.amount <= 0) throw new Error("Monto inválido");
   return db.insert(incomeSchedule).values({
@@ -351,6 +365,7 @@ export function addIncomePlan(input: {
     dayOfMonth: input.dayOfMonth ?? null, secondDayOfMonth: input.secondDayOfMonth ?? null,
     weekday: input.frequency === "semanal" ? (input.weekday ?? 0) : null,
     savePercent: Math.min(Math.max(input.savePercent ?? 0, 0), 100),
+    purpose: input.purpose === "gastos" ? "gastos" : null,
   }).returning().get();
 }
 
@@ -360,9 +375,10 @@ export function addIncomePlan(input: {
  */
 export function updateIncomePlan(
   id: number,
-  changes: { name?: string; amount?: number; savePercent?: number; dayOfMonth?: number | null },
+  changes: { name?: string; amount?: number; savePercent?: number; dayOfMonth?: number | null; purpose?: IncomePurpose },
 ) {
   const set: Partial<typeof incomeSchedule.$inferInsert> = {};
+  if (changes.purpose !== undefined) set.purpose = changes.purpose === "gastos" ? "gastos" : null;
   if (changes.name !== undefined) {
     const name = changes.name.trim();
     if (!name || name.length > 120) throw new Error("Escribe un nombre (hasta 120 caracteres).");
@@ -414,16 +430,90 @@ export function getIncomePlan(month: string, today: string) {
     db.select().from(incomeReceipts).where(like(incomeReceipts.occurrence, `${month}-%`)).all()
       .map((r) => `${r.scheduleId}|${r.occurrence}`),
   );
+  const real = new Map(
+    db.select({ sid: incomeReceipts.scheduleId, occ: incomeReceipts.occurrence, tid: incomeReceipts.transactionId, xid: incomeReceipts.extraTransactionId })
+      .from(incomeReceipts).where(like(incomeReceipts.occurrence, `${month}-%`)).all()
+      .map((r) => {
+        const amt = (id: number | null) => (id == null ? 0 : db.select().from(transactions).where(eq(transactions.id, id)).get()?.amount ?? 0);
+        return [`${r.sid}|${r.occ}`, { income: amt(r.tid), extra: amt(r.xid) }] as const;
+      }),
+  );
   return plans
     .flatMap((p) =>
       incomeOccurrences(p.rule, month).map((o) => {
         const received = got.has(`${p.id}|${o.key}`);
+        const actual = real.get(`${p.id}|${o.key}`);
         const late = !received && (o.date ? o.date < today : month < monthOf(today));
         const status: IncomeStatus = received ? "recibido" : late ? "atrasado" : "pendiente";
-        return { scheduleId: p.id, name: p.name, amount: p.amount, savePercent: p.savePercent, key: o.key, date: o.date, status };
+        // amount = lo programado; receivedAmount = lo que realmente llegó (sueldo + extra) una vez recibido
+        return {
+          scheduleId: p.id, name: p.name, amount: p.amount, savePercent: p.savePercent, key: o.key, date: o.date, status,
+          purpose: (p.purpose === "gastos" ? "gastos" : "sueldo") as IncomePurpose,
+          receivedAmount: actual ? actual.income + actual.extra : null,
+          extra: actual?.extra ?? 0,
+          shortfall: actual && actual.income < p.amount ? p.amount - actual.income : 0,
+        };
       }),
     )
     .sort((a, b) => (a.date ?? `${month}-99`).localeCompare(b.date ?? `${month}-99`) || a.name.localeCompare(b.name));
+}
+
+/**
+ * Reparte los pagos obligatorios entre los sueldos del mes: cada pago se paga con el último sueldo que
+ * llega en su fecha o antes (si vence antes del primer sueldo, con el primero). Así se ve, por sueldo,
+ * qué paga y cuánto queda libre. Con más de 8 ingresos en el mes (p. ej. diarios) no se separa.
+ */
+export function getIncomeBuckets(month: string, today: string) {
+  // Solo sueldos: el ingreso extra para gastos de la semana tiene su propia tarjeta (getWeeklyIncomes)
+  const rows = getIncomePlan(month, today).filter((r) => r.purpose === "sueldo");
+  if (rows.length === 0 || rows.length > 8) return [];
+  const payments = getPayments(month, today);
+  const at = (r: { date: string | null }) => r.date ?? `${month}-01`;
+  const buckets = rows.map((r) => ({
+    ...r,
+    planned: r.amount, // lo programado; `amount` pasa a ser lo que de verdad cuenta como sueldo
+    amount: r.receivedAmount != null ? r.receivedAmount - r.extra : r.amount,
+    payments: [] as typeof payments,
+    obligations: 0,
+    paidObligations: 0,
+    free: 0,
+  }));
+  for (const p of payments) {
+    // Si elegiste con qué sueldo se paga y ese sueldo existe este mes, manda tu elección; si no, la fecha
+    let idx = 0;
+    if (p.incomeSlot != null && p.incomeSlot <= buckets.length) idx = p.incomeSlot - 1;
+    else buckets.forEach((b, i) => { if (at(b) <= p.due) idx = i; });
+    buckets[idx].payments.push(p);
+  }
+  for (const b of buckets) {
+    b.obligations = b.payments.reduce((a, p) => a + p.effectiveAmount, 0);
+    b.paidObligations = b.payments.filter((p) => p.status === "pagado").reduce((a, p) => a + p.effectiveAmount, 0);
+    b.free = b.amount - b.obligations;
+  }
+  return buckets;
+}
+
+const addDaysISO = (iso: string, n: number) => new Date(Date.parse(iso + "T00:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Ingresos extra para los gastos de la semana (p. ej. los 200.000 de cada domingo para el mercado). No son sueldo:
+ * cada uno cubre los 7 días desde que llega, y se ve cuánto de eso ya se gastó y cuánto queda.
+ */
+export function getWeeklyIncomes(month: string, today: string) {
+  return getIncomePlan(month, today)
+    .filter((r) => r.purpose === "gastos" && r.date)
+    .map((r) => {
+      const start = r.date as string;
+      const end = addDaysISO(start, 6);
+      const spent = db.select({ t: sql<number>`coalesce(sum(${transactions.amount}),0)` }).from(transactions)
+        .where(and(eq(transactions.type, "gasto"), isNull(transactions.scheduleId), gte(transactions.date, start), lte(transactions.date, end)))
+        .get()?.t ?? 0;
+      const got = r.receivedAmount ?? r.amount;
+      return {
+        ...r, start, end, spent, got, left: got - spent,
+        active: today >= start && today <= end, future: start > today,
+      };
+    });
 }
 
 /** Marca una ocurrencia esperada como recibida: crea el ingreso y aparta el % de ahorro. Idempotente. */
@@ -445,9 +535,17 @@ export function markIncomeReceived(
 
     // El ingreso pertenece al mes de la ocurrencia que se marca, aunque se marque en otro momento
     const date = dateWithinMonth(key.slice(0, 7), key.endsWith("-00") ? null : key, receivedOn);
-    const r = applyIncome(tx, { concept: plan.name, amount: amount ?? plan.amount, date, savePercent: plan.savePercent, userId }, source);
-    tx.insert(incomeReceipts).values({ scheduleId, occurrence: key, transactionId: r.transaction.id }).run();
-    return { alreadyReceived: false as const, saved: r.saved };
+    // Llegó más de lo programado: lo programado es el sueldo y el resto es dinero extra (suma a lo libre,
+    // sin apartar ahorro). Llegó menos: se registra lo recibido y el mes cuenta con esa diferencia de menos.
+    const got = amount ?? plan.amount;
+    const r = applyIncome(tx, { concept: plan.name, amount: Math.min(got, plan.amount), date, savePercent: plan.savePercent, userId }, source);
+    const extra = got > plan.amount
+      ? applyIncome(tx, { concept: `${plan.name} (extra)`, amount: got - plan.amount, date, extra: true, userId }, source)
+      : null;
+    tx.insert(incomeReceipts).values({
+      scheduleId, occurrence: key, transactionId: r.transaction.id, extraTransactionId: extra?.transaction.id ?? null,
+    }).run();
+    return { alreadyReceived: false as const, saved: r.saved, extra: extra?.transaction.amount ?? 0 };
   });
 }
 
@@ -470,7 +568,28 @@ export function unmarkIncomeReceived(scheduleId: number, key: string): boolean {
       reverseIncome(t);
       tx.delete(transactions).where(eq(transactions.id, t.id)).run();
     }
+    const x = r.extraTransactionId
+      ? tx.select().from(transactions).where(eq(transactions.id, r.extraTransactionId)).get()
+      : undefined;
+    if (x) {
+      reverseIncome(x);
+      tx.delete(transactions).where(eq(transactions.id, x.id)).run();
+    }
     tx.delete(incomeReceipts).where(eq(incomeReceipts.id, r.id)).run();
+    return true;
+  });
+}
+
+/** Corrige el monto realmente recibido de una ocurrencia ya marcada (conserva su fecha y quién la registró). */
+export function updateIncomeReceived(scheduleId: number, key: string, amount: number, source: "web" | "mcp" = "web"): boolean {
+  if (!Number.isInteger(amount) || amount <= 0) throw new Error("Monto inválido");
+  return db.transaction(() => {
+    const r = db.select().from(incomeReceipts)
+      .where(and(eq(incomeReceipts.scheduleId, scheduleId), eq(incomeReceipts.occurrence, key))).get();
+    const t = r?.transactionId ? db.select().from(transactions).where(eq(transactions.id, r.transactionId)).get() : undefined;
+    if (!r || !t) return false;
+    unmarkIncomeReceived(scheduleId, key);
+    markIncomeReceived(scheduleId, key, t.date, source, amount, t.userId ?? undefined);
     return true;
   });
 }
@@ -521,7 +640,7 @@ export function getDailyExpenses(month: string) {
 
 export type DailyEntry = {
   id: number; kind: "gasto" | "extra"; concept: string; amount: number; date: string;
-  category: string | null; color: string | null;
+  category: string | null; color: string | null; icon: string | null;
   /** Quién lo registró: nombre del usuario; "Asistente" si vino del MCP; null si es anterior a los usuarios. */
   by: string | null;
 };
@@ -535,7 +654,7 @@ export function getDailyEntries(month: string): DailyEntry[] {
   return db
     .select({
       id: transactions.id, type: transactions.type, concept: transactions.concept, amount: transactions.amount,
-      date: transactions.date, category: categories.name, color: categories.color,
+      date: transactions.date, category: categories.name, color: categories.color, icon: categories.icon,
       userName: users.name, source: transactions.source,
     })
     .from(transactions)
@@ -688,8 +807,10 @@ export function getSummary(month: string, today: string) {
   const deposited = depositedIn(month); // lo que ya guardaste como ahorro deja de estar libre
 
   // Si hay ingresos programados se usa lo esperado; si lo recibido es mayor, manda lo recibido.
+  // Un ingreso que llegó por debajo de lo programado (p. ej. 150.000 en vez de 200.000) resta esa diferencia.
   const expected = expectedIncome(month, today);
-  const incomeBase = Math.max(income, expected);
+  const shortfall = isBeforeStart(month, today) ? 0 : getIncomePlan(month, today).reduce((a, r) => a + r.shortfall, 0);
+  const incomeBase = Math.max(income, expected - shortfall);
   // Lo realmente libre: sin lo ya gastado, sin lo que falta pagar y sin lo que ya guardaste como ahorro
   const margin = incomeBase + extraReceived - expenses - pendingObligations - deposited;
 
@@ -708,6 +829,8 @@ export function getExpensesByCategory(month: string) {
     .select({
       category: sql<string>`coalesce(${categories.name}, 'Sin categoría')`,
       color: sql<string>`coalesce(${categories.color}, '#94a3b8')`,
+      icon: categories.icon,
+      budget: categories.budget,
       total: sql<number>`sum(${transactions.amount})`,
     })
     .from(transactions)
@@ -878,6 +1001,18 @@ export function getYearOverview(year: number, today: string) {
   });
 }
 
+/** Categorías con tope mensual: cuánto llevas gastado en el mes y qué parte del tope es. */
+export function getCategoryBudgets(month: string) {
+  const spentBy = new Map(getExpensesByCategory(month).map((x) => [x.category, x.total]));
+  return listCategories()
+    .filter((c) => c.budget && c.budget > 0)
+    .map((c) => {
+      const spent = spentBy.get(c.name) ?? 0;
+      const budget = c.budget as number;
+      return { id: c.id, name: c.name, color: c.color, icon: c.icon, budget, spent, pct: spent / budget };
+    })
+    .sort((a, b) => b.pct - a.pct);
+}
 export function listCategories() {
   return db.select().from(categories).all();
 }
@@ -914,21 +1049,35 @@ export function listCategoriesWithUsage() {
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 
-export function addCategory(nameRaw: string, color: string) {
+function cleanIcon(raw: string | null | undefined): string | null {
+  const icon = (raw ?? "").trim();
+  if (!icon) return null;
+  if ([...icon].length > 4) throw new Error("El ícono debe ser un solo emoji");
+  return icon;
+}
+function cleanBudget(raw: number | null | undefined): number | null {
+  if (raw == null) return null;
+  if (!Number.isInteger(raw) || raw < 0 || raw > 1_000_000_000) throw new Error("El tope debe ser un monto válido");
+  return raw === 0 ? null : raw;
+}
+
+export function addCategory(nameRaw: string, color: string, icon?: string | null, budget?: number | null) {
   const name = cleanCategoryName(nameRaw);
   if (!COLOR_RE.test(color)) throw new Error("Color inválido");
   assertFreeName(name);
-  return db.insert(categories).values({ name, color, kind: "otros" }).returning().get();
+  return db.insert(categories).values({ name, color, kind: "otros", icon: cleanIcon(icon), budget: cleanBudget(budget) }).returning().get();
 }
 
-export function updateCategory(id: number, input: { name?: string; color?: string }) {
+export function updateCategory(id: number, input: { name?: string; color?: string; icon?: string | null; budget?: number | null }) {
   const cur = db.select().from(categories).where(eq(categories.id, id)).get();
   if (!cur) throw new Error("No encuentro esa categoría");
   const name = input.name !== undefined ? cleanCategoryName(input.name) : cur.name;
   const color = input.color ?? cur.color;
   if (!COLOR_RE.test(color)) throw new Error("Color inválido");
   assertFreeName(name, id);
-  db.update(categories).set({ name, color }).where(eq(categories.id, id)).run();
+  const icon = input.icon !== undefined ? cleanIcon(input.icon) : cur.icon;
+  const budget = input.budget !== undefined ? cleanBudget(input.budget) : cur.budget;
+  db.update(categories).set({ name, color, icon, budget }).where(eq(categories.id, id)).run();
 }
 
 /** Borra la categoría; sus gastos y pagos quedan "Sin categoría". Devuelve cuántos quedaron sueltos. */

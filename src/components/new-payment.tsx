@@ -3,7 +3,7 @@
 import { useActionState, useRef } from "react";
 import { addPaymentAction } from "@/app/actions";
 import { monthLabel } from "@/lib/format";
-import { input, label, Message, Submit } from "./forms";
+import { input, label, Message, SlotSelect, Submit } from "./forms";
 
 /** Crea una obligación nueva; aparece desde el mes que estás viendo. */
 export function NewPaymentForm({ month, categories }: { month: string; categories: string[] }) {
@@ -39,6 +39,10 @@ export function NewPaymentForm({ month, categories }: { month: string; categorie
           <option value="">Sin categoría</option>
           {categories.map((c) => <option key={c}>{c}</option>)}
         </select>
+      </div>
+      <div>
+        <label className={label} htmlFor="np-slot">¿Con qué sueldo se paga?</label>
+        <SlotSelect id="np-slot" className={input} />
       </div>
       <p className="text-xs text-slate-500">Se repite cada mes, desde {monthLabel(month)}.</p>
       <Message state={state} />

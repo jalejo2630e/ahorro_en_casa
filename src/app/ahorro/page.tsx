@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { deleteSavingsAction } from "@/app/actions";
+import { PageHero } from "@/components/page-hero";
 import { BeforeStartNotice } from "@/components/before-start";
 import { MonthTabs } from "@/components/month-tabs";
 import { SavingsForm } from "@/components/savings-form";
@@ -13,7 +14,7 @@ import { cop, MEDAL_LABEL, monthLabel, pct } from "@/lib/format";
 
 export const metadata = { title: "Ahorro · Ahorro en casa" };
 
-const card = "rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900";
+const card = "card";
 
 export default function SavingsPage({ searchParams }: PageProps<"/ahorro">) {
   return (
@@ -54,10 +55,10 @@ async function Savings({ searchParams }: { searchParams: PageProps<"/ahorro">["s
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold">Ahorro · {monthLabel(month)}</h1>
-        <p className="text-sm text-slate-500">Anota cuánto ahorraste y cuándo, para ver si vas cumpliendo la meta.</p>
-      </header>
+      <PageHero
+        tone="violet" icon="🐷" title={`Ahorrado en ${monthLabel(month)}`} big={cop(g.saved)}
+        sub={g.monthlyTarget > 0 ? `Meta ${cop(g.monthlyTarget)} · ${MEDAL_LABEL[g.medal]}` : "Anota cuánto ahorraste y cuándo."}
+      />
 
       <MonthTabs path="/ahorro" month={month} todayMonth={monthOf(today)} />
 
@@ -98,7 +99,7 @@ async function Savings({ searchParams }: { searchParams: PageProps<"/ahorro">["s
       </section>
 
       <div className="grid gap-6 md:grid-cols-5">
-        <section className={`${card} md:col-span-2`} aria-label="Registrar ahorro">
+        <section id="registrar" className={`${card} scroll-mt-4 md:col-span-2`} aria-label="Registrar ahorro">
           <h2 className="mb-3 font-semibold">Registrar ahorro</h2>
           {isFuture ? (
             <p className="text-sm text-slate-500">Todavía no puedes registrar ahorros de un mes que no empieza.</p>

@@ -2,13 +2,15 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { deleteExpenseAction } from "@/app/actions";
+import { PageHero } from "@/components/page-hero";
+import { CategoryBudgets } from "@/components/category-budgets";
 import { BeforeStartNotice } from "@/components/before-start";
 import { ExpenseForm, ExtraForm } from "@/components/forms";
 import { MonthTabs } from "@/components/month-tabs";
-import { cop, monthLabel, pct } from "@/lib/format";
+import { cop, iconFor, monthLabel, pct } from "@/lib/format";
 import { weekdayOf } from "@/lib/dates";
 import {
-  getBudget, getDailyEntries, getDailyLedger, getStartMonth, listCategories, monthOf, parseMonth, toISO,
+  getBudget, getCategoryBudgets, getDailyEntries, getDailyLedger, getStartMonth, listCategories, monthOf, parseMonth, toISO,
   type DailyEntry, type LedgerDay,
 } from "@/lib/finance";
 import { WEEKDAY_NAMES } from "@/lib/income";
@@ -16,7 +18,7 @@ import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Gastos diarios · Ahorro en casa" };
 
-const card = "rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900";
+const card = "card";
 
 export default function ExpensesPage({ searchParams }: PageProps<"/gastos">) {
   return (
@@ -70,12 +72,10 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/gastos">["
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold">Gastos diarios · {monthLabel(month)}</h1>
-        <p className="text-sm text-slate-500">
-          Lo que te queda libre después de los pagos obligatorios, repartido entre los días que faltan. Se recalcula al pagar o recibir dinero.
-        </p>
-      </header>
+      <PageHero
+        tone="rose" icon="🛍️" title={`Gastado en ${monthLabel(month)}`} big={cop(b.spent)}
+        sub={noBudget ? "Este mes no queda dinero libre para gastos diarios." : `Te quedan ${cop(Math.max(b.remaining, 0))} libres de ${cop(b.pool)}`}
+      />
 
       <MonthTabs path="/gastos" month={month} todayMonth={monthOf(today)} />
 
@@ -140,9 +140,11 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/gastos">["
         {b.savedDeposits > 0 && <> − ahorro ya guardado {cop(b.savedDeposits)}</>} (la meta de ahorro no se descuenta, solo lo que ya guardaste).
       </p>
 
+      <CategoryBudgets budgets={getCategoryBudgets(month)} hint />
+
       <div className="grid gap-6 md:grid-cols-5">
         <div className="space-y-6 md:col-span-2">
-          <section className={card} aria-label="Registrar gasto">
+          <section id="registrar" className={`${card} scroll-mt-4`} aria-label="Registrar gasto">
             <h2 className="mb-3 font-semibold">Registrar gasto</h2>
             <ExpenseForm categories={categories} />
             <p className="mt-3 text-xs text-slate-500">
@@ -226,7 +228,9 @@ function EntryRow({ e, withDate }: { e: DailyEntry; withDate?: boolean }) {
   const extra = e.kind === "extra";
   return (
     <li className="flex items-center gap-2 text-sm">
-      <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: extra ? "#10b981" : (e.color ?? "#94a3b8") }} />
+      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-xl text-base" style={{ background: `${extra ? "#10b981" : (e.color ?? "#94a3b8")}33` }}>
+        {extra ? "🎁" : iconFor(e.category, e.icon)}
+      </span>
       <span className="min-w-0 flex-1 truncate">
         {e.concept}{" "}
         <span className="text-xs text-slate-500">· {extra ? "dinero extra" : (e.category ?? "Sin categoría")}{withDate && ` · ${e.date}`}{e.by && ` · ${e.by}`}</span>

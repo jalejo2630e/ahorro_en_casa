@@ -7,6 +7,18 @@ export const input =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 export const label = "block text-sm font-medium mb-1";
 
+const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+/** "Se paga con": elige uno de los sueldos del mes o déjalo en automático (por fecha). */
+export function SlotSelect({ id, value, className }: { id?: string; value?: number | null; className: string }) {
+  return (
+    <select id={id} name="slot" defaultValue={value ?? ""} className={className}>
+      <option value="">Automático (según la fecha)</option>
+      {SLOTS.map((n) => <option key={n} value={n}>Sueldo {n}</option>)}
+    </select>
+  );
+}
+
 export function Message({ state }: { state: FormState }) {
   if (!state) return null;
   return (
