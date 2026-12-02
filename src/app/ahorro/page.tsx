@@ -4,6 +4,9 @@ import { Suspense } from "react";
 import { deleteSavingsAction } from "@/app/actions";
 import { PageHero } from "@/components/page-hero";
 import { BeforeStartNotice } from "@/components/before-start";
+import { EditAmount } from "@/components/edit-amount";
+import { SavingsGoalForm } from "@/components/savings-goal-form";
+import { updateSavingsAmountAction } from "@/app/actions";
 import { MonthTabs } from "@/components/month-tabs";
 import { SavingsForm } from "@/components/savings-form";
 import { requireUser } from "@/lib/auth";
@@ -98,6 +101,13 @@ async function Savings({ searchParams }: { searchParams: PageProps<"/ahorro">["s
         </p>
       </section>
 
+      <details className="card">
+        <summary className="cursor-pointer font-extrabold text-violet-600">🎯 Cambiar mi meta de ahorro</summary>
+        <div className="mt-3 max-w-md">
+          <SavingsGoalForm year={year} monthly={g.monthlyTarget} yearly={g.yearlyTarget} />
+        </div>
+      </details>
+
       <div className="grid gap-6 md:grid-cols-5">
         <section id="registrar" className={`${card} scroll-mt-4 md:col-span-2`} aria-label="Registrar ahorro">
           <h2 className="mb-3 text-lg font-extrabold">Registrar ahorro</h2>
@@ -119,13 +129,15 @@ async function Savings({ searchParams }: { searchParams: PageProps<"/ahorro">["s
             <>
               <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                 {deposits.map((d) => (
-                  <li key={d.id} className="flex items-center gap-3 py-2.5 text-sm">
+                  <li key={d.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
                     <span className="w-8 shrink-0 text-center font-semibold tabular-nums">{Number(d.date.slice(8))}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{d.note || "Ahorro"}</span>
                       <span className="text-xs text-slate-500">{d.date}{d.by && ` · ${d.by}`}</span>
                     </span>
-                    <span className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">+{cop(d.amount)}</span>
+                    <span className="inline-flex items-center font-semibold text-emerald-700 dark:text-emerald-400">
+                      +<EditAmount action={updateSavingsAmountAction} fields={{ id: d.id }} amount={d.amount} label={d.note || "Ahorro"} />
+                    </span>
                     <form action={deleteSavingsAction}>
                       <input type="hidden" name="id" value={d.id} />
                       <button

@@ -6,6 +6,7 @@ import { Nav } from "@/components/nav";
 import { getCurrentUser } from "@/lib/auth";
 import { listCategories } from "@/lib/finance";
 import { iconFor } from "@/lib/format";
+import { countPending } from "@/lib/inbox";
 import "./globals.css";
 
 const nunito = Nunito({
@@ -36,7 +37,7 @@ async function NavWithData() {
         .sort((a, b) => a.name.localeCompare(b.name, "es"))
         .map((c) => ({ name: c.name, color: c.color, icon: iconFor(c.name, c.icon) }))
     : [];
-  return <Nav categories={categories} />;
+  return <Nav categories={categories} pending={user ? countPending() : 0} />;
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

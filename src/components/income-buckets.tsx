@@ -23,21 +23,23 @@ export function IncomeBuckets({ buckets, month }: { buckets: Bucket[]; month: st
         <Link href={`/ingresos?mes=${month}`} className="text-sm font-bold text-sky-600">Ver ingresos →</Link>
       </div>
       <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0">
-        {buckets.map((b, i) => {
+        {buckets.map((b) => {
           const share = b.amount > 0 ? Math.min(b.obligations / b.amount, 1) : 1;
           const short = b.free < 0;
           return (
             <article key={`${b.scheduleId}-${b.key}`} className="card w-[84%] shrink-0 snap-center sm:w-80 md:w-auto">
               <header className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Sueldo {i + 1} · {dateText(b.date)}</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{dateText(b.date)}</p>
+                  <p className="break-words text-base font-extrabold leading-tight">{b.name}</p>
                   <p className="text-xl font-extrabold tabular-nums">{cop(b.amount)}</p>
                 </div>
                 <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${
-                  b.status === "recibido" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                  b.skipped ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                  : b.status === "recibido" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
                   : b.status === "atrasado" ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
                   : "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"}`}>
-                  {b.status === "recibido" ? "✅ Recibido" : b.status === "atrasado" ? "⚠️ Atrasado" : "⏳ Por llegar"}
+                  {b.skipped ? "✖ No llegó" : b.status === "recibido" ? "✅ Recibido" : b.status === "atrasado" ? "⚠️ Atrasado" : "⏳ Por llegar"}
                 </span>
               </header>
 
@@ -84,6 +86,9 @@ export function IncomeBuckets({ buckets, month }: { buckets: Bucket[]; month: st
           );
         })}
       </div>
+      <p className="text-center text-xs text-slate-500">
+        Para cambiar el nombre o el monto de un ingreso: <Link href={`/ingresos?mes=${month}#programados`} className="font-bold text-sky-600">Ingresos → ✎</Link>
+      </p>
       <p className="text-center text-sm font-bold">
         Total libre tras pagos: <span className={totalFree < 0 ? "text-red-600" : "text-emerald-600"}>{cop(totalFree)}</span>
       </p>

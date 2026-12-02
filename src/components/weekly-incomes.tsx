@@ -24,8 +24,8 @@ export function WeeklyIncomes({ weeks, month }: { weeks: Week[]; month: string }
     <section aria-label="Ingreso semanal para gastos" className="space-y-3">
       <div className="flex items-end justify-between gap-2">
         <div>
-          <h2 className="text-lg font-extrabold">🛒 Ingreso semanal</h2>
-          <p className="text-xs text-slate-500">No es sueldo: llega cada semana para el mercado y el día a día.</p>
+          <h2 className="text-lg font-extrabold">🛒 Ingreso extra semanal</h2>
+          <p className="text-xs text-slate-500">No es sueldo: llega cada semana para el mercado y lo que sobre queda libre.</p>
         </div>
         <Link href={`/ingresos?mes=${month}`} className="shrink-0 text-sm font-bold text-sky-600">Anotar →</Link>
       </div>
@@ -47,15 +47,29 @@ export function WeeklyIncomes({ weeks, month }: { weeks: Week[]; month: string }
                   </p>
                 </div>
                 <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${
-                  w.status === "recibido" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                  w.skipped ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                  : w.status === "recibido" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
                   : w.status === "atrasado" ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
                   : "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"}`}>
-                  {w.status === "recibido" ? "✅ Llegó" : w.status === "atrasado" ? "⚠️ Sin anotar" : "⏳ Por llegar"}
+                  {w.skipped ? "✖ No llegó" : w.status === "recibido" ? "✅ Llegó" : w.status === "atrasado" ? "⚠️ Sin anotar" : "⏳ Por llegar"}
                 </span>
               </header>
 
+              {w.reserve != null && w.free != null && (
+                <>
+                  <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-emerald-100 dark:bg-emerald-950" role="img" aria-label="Mercado y libre">
+                    <div className="h-full bg-rose-400" style={{ width: `${w.got > 0 ? (w.reserve / w.got) * 100 : 0}%` }} />
+                  </div>
+                  <div className="mt-1 flex justify-between text-xs font-bold">
+                    <span className="text-rose-500">🛒 Mercado {cop(w.reserve)}</span>
+                    <span className={w.free < 0 ? "text-red-600" : "text-emerald-600"}>Libre {cop(w.free)}</span>
+                  </div>
+                </>
+              )}
               {w.future ? (
                 <p className="mt-3 text-sm text-slate-500">Todavía no empieza esta semana.</p>
+              ) : w.reserve != null ? (
+                <p className="mt-2 text-xs text-slate-500">Gastado en la semana (todo lo que anotaste): <span className="font-bold">{cop(w.spent)}</span></p>
               ) : (
                 <>
                   <div

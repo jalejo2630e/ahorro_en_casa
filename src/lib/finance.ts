@@ -4,7 +4,7 @@ import {
   categories, incomeReceipts, incomeSchedule, paymentSchedule, paymentStatus, pockets, savingsDeposits, savingsGoals,
   settings, transactions, users,
 } from "@/db/schema";
-import { daysBetween, daysInMonth, dueDate, monthOf } from "./dates";
+import { daysBetween, daysInMonth, dueDate, monthOf, toISO } from "./dates";
 import { shiftMonth } from "./format";
 import { incomeOccurrences, type IncomeRule } from "./income";
 
@@ -69,6 +69,7 @@ export function getPayments(month: string, today: string) {
       priority: paymentSchedule.priority,
       fundingSource: paymentSchedule.fundingSource,
       incomeSlot: paymentSchedule.incomeSlot,
+      incomeSlotName: incomeSchedule.name,
       category: categories.name,
       categoryIcon: categories.icon,
       paidAt: paymentStatus.paidAt,
@@ -76,6 +77,7 @@ export function getPayments(month: string, today: string) {
     })
     .from(paymentSchedule)
     .leftJoin(categories, eq(categories.id, paymentSchedule.categoryId))
+    .leftJoin(incomeSchedule, eq(incomeSchedule.id, paymentSchedule.incomeSlot))
     .leftJoin(
       paymentStatus,
       and(eq(paymentStatus.scheduleId, paymentSchedule.id), eq(paymentStatus.month, month)),
@@ -163,15 +165,20 @@ export function markPaid(
  * Edita una obligación: nombre, monto programado y/o día de pago. Vale para TODOS los meses (los pagos ya
  * marcados conservan el monto y la fecha reales con que se pagaron). Solo cambia lo que se pasa.
  */
+/** El ingreso con el que se paga debe existir (y estar activo); null = automático. */
+function assertIncomePlan(id: number | null) {
+  if (id === null) return;
+  const plan = db.select().from(incomeSchedule).where(and(eq(incomeSchedule.id, id), eq(incomeSchedule.active, true))).get();
+  if (!plan) throw new Error("Ese ingreso no existe.");
+}
+
 export function updatePayment(
   scheduleId: number,
   changes: { name?: string; amount?: number; dayOfMonth?: number; incomeSlot?: number | null },
 ) {
   const set: { name?: string; amount?: number; dayOfMonth?: number; incomeSlot?: number | null } = {};
   if (changes.incomeSlot !== undefined) {
-    if (changes.incomeSlot !== null && (!Number.isInteger(changes.incomeSlot) || changes.incomeSlot < 1 || changes.incomeSlot > 8)) {
-      throw new Error("El sueldo va de 1 a 8.");
-    }
+    assertIncomePlan(changes.incomeSlot);
     set.incomeSlot = changes.incomeSlot;
   }
   if (changes.name !== undefined) {
@@ -207,9 +214,7 @@ export function updatePayment(
 export function addPayment(input: {
   name: string; amount: number; dayOfMonth: number; category?: string; fromMonth: string; incomeSlot?: number | null;
 }) {
-  if (input.incomeSlot != null && (!Number.isInteger(input.incomeSlot) || input.incomeSlot < 1 || input.incomeSlot > 8)) {
-    throw new Error("El sueldo va de 1 a 8.");
-  }
+  assertIncomePlan(input.incomeSlot ?? null);
   const name = input.name.trim();
   if (!name || name.length > 120) throw new Error("Escribe un nombre (hasta 120 caracteres).");
   if (!Number.isInteger(input.amount) || input.amount <= 0) throw new Error("El monto debe ser mayor a cero.");
@@ -350,14 +355,21 @@ const ruleOf = (p: typeof incomeSchedule.$inferSelect): IncomeRule => ({
   weekday: p.weekday,
 });
 
+/** Tipo de ingreso: lo que elegiste; si nunca elegiste, uno semanal o diario es "para gastos" y el resto sueldo. */
+function purposeOf(p: typeof incomeSchedule.$inferSelect): IncomePurpose {
+  if (p.purpose === "sueldo" || p.purpose === "gastos") return p.purpose;
+  return p.frequency === "semanal" || p.frequency === "diario" ? "gastos" : "sueldo";
+}
+
 export function listIncomePlans() {
   return db.select().from(incomeSchedule).where(eq(incomeSchedule.active, true)).all()
-    .map((p) => ({ ...p, rule: ruleOf(p) }));
+    .map((p) => ({ ...p, rule: ruleOf(p), purpose: purposeOf(p) }));
 }
 
 export function addIncomePlan(input: {
   name: string; amount: number; frequency: IncomeRule["frequency"];
   dayOfMonth?: number; secondDayOfMonth?: number; weekday?: number; savePercent?: number; purpose?: IncomePurpose;
+  reserve?: number | null;
 }) {
   if (!Number.isInteger(input.amount) || input.amount <= 0) throw new Error("Monto inválido");
   return db.insert(incomeSchedule).values({
@@ -365,7 +377,8 @@ export function addIncomePlan(input: {
     dayOfMonth: input.dayOfMonth ?? null, secondDayOfMonth: input.secondDayOfMonth ?? null,
     weekday: input.frequency === "semanal" ? (input.weekday ?? 0) : null,
     savePercent: Math.min(Math.max(input.savePercent ?? 0, 0), 100),
-    purpose: input.purpose === "gastos" ? "gastos" : null,
+    purpose: input.purpose ?? (input.frequency === "semanal" || input.frequency === "diario" ? "gastos" : "sueldo"),
+    reserve: input.reserve && input.reserve > 0 ? input.reserve : null,
   }).returning().get();
 }
 
@@ -375,10 +388,17 @@ export function addIncomePlan(input: {
  */
 export function updateIncomePlan(
   id: number,
-  changes: { name?: string; amount?: number; savePercent?: number; dayOfMonth?: number | null; purpose?: IncomePurpose },
+  changes: {
+    name?: string; amount?: number; savePercent?: number; dayOfMonth?: number | null; purpose?: IncomePurpose;
+    reserve?: number | null;
+  },
 ) {
   const set: Partial<typeof incomeSchedule.$inferInsert> = {};
-  if (changes.purpose !== undefined) set.purpose = changes.purpose === "gastos" ? "gastos" : null;
+  if (changes.purpose !== undefined) set.purpose = changes.purpose === "gastos" ? "gastos" : "sueldo";
+  if (changes.reserve !== undefined) {
+    if (changes.reserve !== null && (!Number.isInteger(changes.reserve) || changes.reserve < 0)) throw new Error("El monto para el mercado no es válido.");
+    set.reserve = changes.reserve ? changes.reserve : null;
+  }
   if (changes.name !== undefined) {
     const name = changes.name.trim();
     if (!name || name.length > 120) throw new Error("Escribe un nombre (hasta 120 caracteres).");
@@ -435,7 +455,7 @@ export function getIncomePlan(month: string, today: string) {
       .from(incomeReceipts).where(like(incomeReceipts.occurrence, `${month}-%`)).all()
       .map((r) => {
         const amt = (id: number | null) => (id == null ? 0 : db.select().from(transactions).where(eq(transactions.id, id)).get()?.amount ?? 0);
-        return [`${r.sid}|${r.occ}`, { income: amt(r.tid), extra: amt(r.xid) }] as const;
+        return [`${r.sid}|${r.occ}`, { income: amt(r.tid), extra: amt(r.xid), skipped: r.tid == null }] as const;
       }),
   );
   return plans
@@ -448,8 +468,9 @@ export function getIncomePlan(month: string, today: string) {
         // amount = lo programado; receivedAmount = lo que realmente llegó (sueldo + extra) una vez recibido
         return {
           scheduleId: p.id, name: p.name, amount: p.amount, savePercent: p.savePercent, key: o.key, date: o.date, status,
-          purpose: (p.purpose === "gastos" ? "gastos" : "sueldo") as IncomePurpose,
+          purpose: p.purpose as IncomePurpose, reserve: p.reserve ?? null,
           receivedAmount: actual ? actual.income + actual.extra : null,
+          skipped: actual?.skipped ?? false, // "No llegó esta vez": cuenta como 0 y el mes descuenta lo esperado
           extra: actual?.extra ?? 0,
           shortfall: actual && actual.income < p.amount ? p.amount - actual.income : 0,
         };
@@ -481,8 +502,13 @@ export function getIncomeBuckets(month: string, today: string) {
   for (const p of payments) {
     // Si elegiste con qué sueldo se paga y ese sueldo existe este mes, manda tu elección; si no, la fecha
     let idx = 0;
-    if (p.incomeSlot != null && p.incomeSlot <= buckets.length) idx = p.incomeSlot - 1;
-    else buckets.forEach((b, i) => { if (at(b) <= p.due) idx = i; });
+    const mine = p.incomeSlot != null ? buckets.map((b, i) => ({ b, i })).filter((x) => x.b.scheduleId === p.incomeSlot) : [];
+    if (mine.length > 0) {
+      // De ese ingreso, el último cobro de la fecha del pago o antes (si no hay, el primero)
+      idx = (mine.filter((x) => at(x.b) <= p.due).at(-1) ?? mine[0]).i;
+    } else {
+      buckets.forEach((b, i) => { if (at(b) <= p.due) idx = i; });
+    }
     buckets[idx].payments.push(p);
   }
   for (const b of buckets) {
@@ -509,8 +535,10 @@ export function getWeeklyIncomes(month: string, today: string) {
         .where(and(eq(transactions.type, "gasto"), isNull(transactions.scheduleId), gte(transactions.date, start), lte(transactions.date, end)))
         .get()?.t ?? 0;
       const got = r.receivedAmount ?? r.amount;
+      // Con "para el mercado" definido: separado = lo del mercado y libre = lo que llegó menos eso
+      const reserve = r.reserve != null ? Math.min(r.reserve, Math.max(got, 0)) : null;
       return {
-        ...r, start, end, spent, got, left: got - spent,
+        ...r, start, end, spent, got, left: got - spent, reserve, free: reserve != null ? got - reserve : null,
         active: today >= start && today <= end, future: start > today,
       };
     });
@@ -586,11 +614,29 @@ export function updateIncomeReceived(scheduleId: number, key: string, amount: nu
   return db.transaction(() => {
     const r = db.select().from(incomeReceipts)
       .where(and(eq(incomeReceipts.scheduleId, scheduleId), eq(incomeReceipts.occurrence, key))).get();
-    const t = r?.transactionId ? db.select().from(transactions).where(eq(transactions.id, r.transactionId)).get() : undefined;
-    if (!r || !t) return false;
+    if (!r) return false;
+    const t = r.transactionId ? db.select().from(transactions).where(eq(transactions.id, r.transactionId)).get() : undefined;
+    // Si estaba marcado "no llegó" no hay movimiento: se usa la fecha esperada (o hoy si no tiene día fijo)
+    const date = t?.date ?? (key.endsWith("-00") ? toISO(new Date()) : key);
     unmarkIncomeReceived(scheduleId, key);
-    markIncomeReceived(scheduleId, key, t.date, source, amount, t.userId ?? undefined);
+    markIncomeReceived(scheduleId, key, date, source, amount, t?.userId ?? undefined);
     return true;
+  });
+}
+
+/** "No llegó esta vez": la ocurrencia queda cerrada en 0 (no cuenta como pendiente ni como atrasada). Idempotente. */
+export function skipIncomeOccurrence(scheduleId: number, key: string) {
+  return db.transaction((tx) => {
+    const plan = tx.select().from(incomeSchedule).where(eq(incomeSchedule.id, scheduleId)).get();
+    if (!plan) throw new Error("Ingreso no encontrado");
+    if (!incomeOccurrences(ruleOf(plan), key.slice(0, 7)).some((o) => o.key === key)) {
+      throw new Error("Esa fecha no corresponde a este ingreso");
+    }
+    const existing = tx.select().from(incomeReceipts)
+      .where(and(eq(incomeReceipts.scheduleId, scheduleId), eq(incomeReceipts.occurrence, key))).get();
+    if (existing) return { alreadyClosed: true as const };
+    tx.insert(incomeReceipts).values({ scheduleId, occurrence: key, transactionId: null }).run();
+    return { alreadyClosed: false as const };
   });
 }
 
@@ -672,6 +718,84 @@ export function getDailyEntries(month: string): DailyEntry[] {
     .map(({ type, userName, source, ...r }) => ({
       ...r, by: whoLabel(userName, source), kind: type === "gasto" ? ("gasto" as const) : ("extra" as const),
     }));
+}
+
+/** Corrige el monto (y opcionalmente el concepto) de un gasto diario o de un dinero extra ya registrado. */
+export function updateDailyEntry(id: number, changes: { amount?: number; concept?: string }): boolean {
+  if (changes.amount !== undefined && (!Number.isInteger(changes.amount) || changes.amount <= 0)) throw new Error("Monto inválido");
+  const concept = changes.concept?.trim();
+  if (concept !== undefined && (!concept || concept.length > 120)) throw new Error("Escribe un concepto (hasta 120 caracteres).");
+  return db.transaction((tx) => {
+    const t = tx.select().from(transactions)
+      .where(and(
+        eq(transactions.id, id),
+        or(and(eq(transactions.type, "gasto"), isNull(transactions.scheduleId)), and(eq(transactions.type, "ingreso"), eq(transactions.extra, 1))),
+      )).get();
+    if (!t) return false;
+    const amount = changes.amount ?? t.amount;
+    // Gasto: más monto = menos en el bolsillo. Dinero extra: más monto = más en el bolsillo.
+    adjustPocket(t.pocketId, (t.type === "gasto" ? -1 : 1) * (amount - t.amount));
+    tx.update(transactions).set({ amount, ...(concept !== undefined ? { concept } : {}) }).where(eq(transactions.id, id)).run();
+    return true;
+  });
+}
+
+/** Corrige cuánto se pagó realmente de un pago ya marcado como pagado. */
+export function updatePaidPayment(scheduleId: number, month: string, amount: number): boolean {
+  if (!Number.isInteger(amount) || amount <= 0) throw new Error("Monto inválido");
+  return db.transaction((tx) => {
+    const st = tx.select().from(paymentStatus)
+      .where(and(eq(paymentStatus.scheduleId, scheduleId), eq(paymentStatus.month, month))).get();
+    const t = st?.paidAt && st.transactionId
+      ? tx.select().from(transactions).where(eq(transactions.id, st.transactionId)).get()
+      : undefined;
+    if (!t) return false;
+    adjustPocket(t.pocketId, -(amount - t.amount));
+    tx.update(transactions).set({ amount }).where(eq(transactions.id, t.id)).run();
+    return true;
+  });
+}
+
+/** Corrige el monto de un ingreso anotado a mano (los de "Pagos esperados" se corrigen con updateIncomeReceived). */
+export function updateIncomeEntry(id: number, amount: number): boolean {
+  if (!Number.isInteger(amount) || amount <= 0) throw new Error("Monto inválido");
+  return db.transaction((tx) => {
+    const t = tx.select().from(transactions)
+      .where(and(eq(transactions.id, id), eq(transactions.type, "ingreso"), eq(transactions.extra, 0))).get();
+    if (!t) return false;
+    if (tx.select().from(incomeReceipts).where(eq(incomeReceipts.transactionId, id)).get()) return false;
+    // Se conserva el mismo % que se había apartado al ahorro
+    const saved = t.amount > 0 ? Math.round((amount * t.saved) / t.amount) : 0;
+    reverseIncome(t);
+    adjustPocket(pocketId("Gastos del mes"), amount - saved);
+    adjustPocket(pocketId("Ahorro intocable"), saved);
+    tx.update(transactions).set({ amount, saved }).where(eq(transactions.id, id)).run();
+    return true;
+  });
+}
+
+/** Corrige el monto de un ahorro ya guardado. */
+export function updateSavingsDeposit(id: number, amount: number): boolean {
+  if (!Number.isInteger(amount) || amount <= 0) throw new Error("Monto inválido");
+  return db.transaction((tx) => {
+    const row = tx.select().from(savingsDeposits).where(eq(savingsDeposits.id, id)).get();
+    if (!row) return false;
+    adjustPocket(pocketId("Gastos del mes"), -(amount - row.amount));
+    adjustPocket(pocketId("Ahorro intocable"), amount - row.amount);
+    tx.update(savingsDeposits).set({ amount }).where(eq(savingsDeposits.id, id)).run();
+    return true;
+  });
+}
+
+/** Cambia la meta de ahorro del año (mensual y anual). */
+export function setSavingsGoal(year: number, monthlyTarget: number, yearlyTarget: number) {
+  if (!Number.isInteger(year) || year < 2000 || year > 2200) throw new Error("Año inválido");
+  for (const v of [monthlyTarget, yearlyTarget]) {
+    if (!Number.isInteger(v) || v < 0 || v > 100_000_000_000) throw new Error("La meta debe ser un monto válido.");
+  }
+  const cur = db.select().from(savingsGoals).where(eq(savingsGoals.year, year)).get();
+  if (cur) db.update(savingsGoals).set({ monthlyTarget, yearlyTarget }).where(eq(savingsGoals.id, cur.id)).run();
+  else db.insert(savingsGoals).values({ name: "Reto de ahorro", monthlyTarget, yearlyTarget, year }).run();
 }
 
 /** Borra un gasto diario o un dinero extra (nunca un pago obligatorio ni un ingreso planeado) y ajusta el bolsillo. */

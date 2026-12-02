@@ -4,6 +4,8 @@ import {
   addExpense, addExtraIncome, addSavingsDeposit, getBudget, getExpensesByCategory, getIncomePlan, getPayments, getSavingsGoal,
   getSummary, isBeforeStart, listCategories, markIncomeReceived, markPaid, monthOf, toISO, upcomingPayments,
 } from "@/lib/finance";
+import { addPending, listPending, pendingNotice } from "@/lib/inbox";
+import { sendToAll } from "@/lib/push";
 
 const ok = (data: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
@@ -252,6 +254,49 @@ export function createMcpServer() {
         return fail(e instanceof Error ? e.message : "No se pudo registrar el ahorro");
       }
     },
+  );
+
+  server.registerTool(
+    "proponer_movimiento",
+    {
+      title: "Proponer un movimiento (queda por confirmar)",
+      description:
+        "Deja un gasto, ingreso o pago como PENDIENTE: la app avisa al celular del usuario y solo se aplica cuando él confirma. " +
+        "Úsala cuando el aviso venga de una notificación/SMS o haya duda. Si el usuario dice claramente 'gasté X', usa registrar_gasto. " +
+        "Puedes pasar solo 'texto' con el mensaje del banco y la app saca monto y tipo.",
+      inputSchema: {
+        tipo: z.enum(["gasto", "ingreso", "pago"]).optional().describe("gasto = compra; ingreso = dinero que llegó; pago = pago de una obligación programada"),
+        monto: z.number().int().positive().optional().describe("Monto en COP, sin decimales"),
+        concepto: z.string().trim().max(120).optional(),
+        categoria: z.string().max(60).optional(),
+        fecha: dateSchema.optional(),
+        texto: z.string().max(500).optional().describe("Texto original del SMS o la notificación"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false },
+    },
+    async ({ tipo, monto, concepto, categoria, fecha, texto }) => {
+      try {
+        const r = addPending({ kind: tipo, amount: monto, concept: concepto, category: categoria, date: fecha, text: texto, source: "mcp" });
+        if (!r.duplicate) await sendToAll(pendingNotice(r.item)).catch(() => undefined);
+        return ok({
+          porConfirmar: true, repetido: r.duplicate, id: r.item.id, tipo: r.item.kind, monto: r.item.amount, concepto: r.item.concept,
+          aviso: "Quedó pendiente: el usuario debe confirmarlo en la app (Pendientes).",
+        });
+      } catch (e) {
+        return fail(e instanceof Error ? e.message : "No se pudo dejar pendiente");
+      }
+    },
+  );
+
+  server.registerTool(
+    "listar_pendientes",
+    {
+      title: "Movimientos por confirmar",
+      description: "Lista lo que está esperando confirmación del usuario en la app.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => ok(listPending().map((p) => ({ id: p.id, tipo: p.kind, monto: p.amount, concepto: p.concept, fecha: p.date }))),
   );
 
   return server;

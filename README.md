@@ -70,6 +70,19 @@ queda con el nombre de quien lo registró (los del asistente MCP aparecen como "
 - El servidor MCP no usa este login: tiene su propio token y solo acepta conexiones desde localhost.
 - Límite conocido: el bloqueo es por usuario (no por IP); alguien que conozca un usuario podría bloquearlo a propósito durante 15 min.
 
+## Por confirmar (IA y notificaciones del celular)
+
+Lo que propone la IA del celular o una automatización **no se anota solo**: queda en **Por confirmar** (menú "Más"), llega un
+aviso push y se aplica cuando lo confirmas (puedes corregir tipo, monto, concepto y categoría, o descartarlo).
+
+- **Buzón HTTP** `POST /api/inbox` con `Authorization: Bearer <INBOX_TOKEN>` (secreto de al menos 24 caracteres; en Fly:
+  `fly secrets set INBOX_TOKEN=...`). Cuerpo JSON: `{"text": "Compra por $45.000 en EXITO"}` (la app saca monto, tipo y concepto)
+  o `{"kind":"gasto|ingreso|pago","amount":45000,"concept":"...","category":"...","date":"AAAA-MM-DD"}`.
+  Sirve para Tasker, MacroDroid, Atajos de iOS, Zapier, etc. Es seguro abrirlo a internet porque solo crea pendientes.
+- **MCP:** herramientas `proponer_movimiento` (deja algo por confirmar) y `listar_pendientes`; `registrar_gasto` sigue anotando directo.
+- Al confirmar: un **pago** se busca entre tus pagos programados (por nombre o monto parecido) y se marca pagado; un **ingreso** se
+  empareja con un ingreso esperado (por nombre o monto parecido) o, si no hay, entra como dinero extra.
+
 ## Base de datos (SQLite en `data/`, no se sube a git)
 
 - `npm run db:push` crea o actualiza las tablas **con red de seguridad**: respalda antes, compara filas después y avisa si algo se perdió.

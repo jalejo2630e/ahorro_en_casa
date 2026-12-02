@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { deleteExpenseAction } from "@/app/actions";
+import { deleteExpenseAction, updateEntryAmountAction } from "@/app/actions";
+import { EditAmount } from "@/components/edit-amount";
 import { PageHero } from "@/components/page-hero";
 import { CategoryBudgets } from "@/components/category-budgets";
 import { BeforeStartNotice } from "@/components/before-start";
@@ -227,7 +228,7 @@ function DayRow({ d }: { d: LedgerDay }) {
 function EntryRow({ e, withDate }: { e: DailyEntry; withDate?: boolean }) {
   const extra = e.kind === "extra";
   return (
-    <li className="flex items-center gap-2 text-sm">
+    <li className="flex flex-wrap items-center gap-2 text-sm">
       <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-xl text-base" style={{ background: `${extra ? "#10b981" : (e.color ?? "#94a3b8")}33` }}>
         {extra ? "🎁" : iconFor(e.category, e.icon)}
       </span>
@@ -235,8 +236,9 @@ function EntryRow({ e, withDate }: { e: DailyEntry; withDate?: boolean }) {
         {e.concept}{" "}
         <span className="text-xs text-slate-500">· {extra ? "dinero extra" : (e.category ?? "Sin categoría")}{withDate && ` · ${e.date}`}{e.by && ` · ${e.by}`}</span>
       </span>
-      <span className={`tabular-nums ${extra ? "text-emerald-700 dark:text-emerald-400" : ""}`}>
-        {extra ? "+" : "−"}{cop(e.amount)}
+      <span className={`inline-flex items-center ${extra ? "text-emerald-700 dark:text-emerald-400" : ""}`}>
+        {extra ? "+" : "−"}
+        <EditAmount action={updateEntryAmountAction} fields={{ id: e.id }} amount={e.amount} label={e.concept} />
       </span>
       <form action={deleteExpenseAction}>
         <input type="hidden" name="id" value={e.id} />

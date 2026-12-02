@@ -65,14 +65,20 @@ export function IncomeForm({ month }: { month: string }) {
         <div>
           <label className={label} htmlFor="i-purpose">¿Qué tipo de ingreso es?</label>
           <select id="i-purpose" name="purpose" className={input} value={purpose} onChange={(e) => setPurpose(e.target.value)}>
-            <option value="sueldo">💼 Sueldo (paga mis pagos fijos)</option>
-            <option value="gastos">🛒 Ingreso extra para gastos (mercado, semana…)</option>
+            <option value="sueldo">💼 Sueldo o ingreso fijo (paga mis pagos)</option>
+            <option value="gastos">🛒 Ingreso extra (mercado y gastos de la semana)</option>
           </select>
           <p className="mt-1 text-xs text-slate-500">
             {purpose === "gastos"
-              ? "No cuenta como sueldo: se ve aparte, con cuánto usaste de él en la semana y cuánto quedó."
-              : "Se reparte entre tus pagos fijos y se ve en “Qué paga cada sueldo”."}
+              ? "No es un sueldo: se ve aparte como ingreso extra, con cuánto va al mercado y cuánto queda libre."
+              : "Se reparte entre tus pagos fijos y se ve en “Qué paga cada ingreso”."}
           </p>
+        </div>
+      )}
+      {freq !== "unica" && purpose === "gastos" && (
+        <div>
+          <label className={label} htmlFor="i-reserve">¿Cuánto de cada pago va al mercado? <span className="font-normal text-slate-500">(opcional)</span></label>
+          <input id="i-reserve" name="reserve" inputMode="numeric" className={input} placeholder="Ej: 150.000 (el resto queda libre)" />
         </div>
       )}
 

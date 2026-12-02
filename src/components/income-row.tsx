@@ -1,4 +1,4 @@
-import { markIncomeReceivedAction, unmarkIncomeReceivedAction, updateIncomeReceivedAction } from "@/app/actions";
+import { markIncomeReceivedAction, skipIncomeAction, unmarkIncomeReceivedAction, updateIncomeReceivedAction } from "@/app/actions";
 import { cop } from "@/lib/format";
 import type { getIncomePlan } from "@/lib/finance";
 import { StatusBadge } from "./status-badge";
@@ -19,7 +19,7 @@ const field =
  * ("✓ Ya llegó") y, escondido, "llegó otro monto" para cuando no fue lo programado.
  */
 export function IncomeRow({ r }: { r: Row }) {
-  const b = BADGE[r.status];
+  const b = r.skipped ? { status: "urgente" as const, label: "No llegó" } : BADGE[r.status];
   const real = r.receivedAmount;
   return (
     <li className="py-3.5">
@@ -37,16 +37,21 @@ export function IncomeRow({ r }: { r: Row }) {
         <div className="min-w-0 flex-1">
           <p className="break-words font-bold leading-tight">{r.name}</p>
           <p className="text-xs text-slate-500">
-            {r.purpose === "gastos" ? "🛒 Para gastos" : "💼 Sueldo"}
+            {r.purpose === "gastos" ? "🛒 Ingreso extra" : "💼 Sueldo"}
             {r.savePercent > 0 && ` · aparta ${r.savePercent}% al ahorro`}
           </p>
         </div>
         <p className="shrink-0 text-right text-base font-extrabold tabular-nums">{cop(real ?? r.amount)}</p>
       </div>
 
-      {real != null && real !== r.amount && (
+      {real != null && real !== r.amount && !r.skipped && (
         <p className={`mt-1.5 rounded-xl px-3 py-1.5 text-xs font-bold ${r.extra > 0 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"}`}>
           {r.extra > 0 ? `${cop(r.extra)} de más: cuenta como extra` : `${cop(r.amount - real)} menos de lo esperado`}
+        </p>
+      )}
+      {r.skipped && (
+        <p className="mt-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+          Esta vez no llegó: el mes cuenta con {cop(r.amount)} menos.
         </p>
       )}
 
@@ -63,7 +68,7 @@ export function IncomeRow({ r }: { r: Row }) {
             </form>
           </div>
           <details className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/50">
-            <summary className="cursor-pointer text-xs font-bold text-sky-600">Corregir cuánto llegó</summary>
+            <summary className="cursor-pointer text-xs font-bold text-sky-600">{r.skipped ? "Sí llegó: anotar cuánto" : "Corregir cuánto llegó"}</summary>
             <form action={updateIncomeReceivedAction} className="mt-2 flex items-center gap-2">
               <input type="hidden" name="scheduleId" value={r.scheduleId} />
               <input type="hidden" name="key" value={r.key} />
@@ -76,9 +81,15 @@ export function IncomeRow({ r }: { r: Row }) {
         <form action={markIncomeReceivedAction} className="mt-2">
           <input type="hidden" name="scheduleId" value={r.scheduleId} />
           <input type="hidden" name="key" value={r.key} />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={b.status} label={b.label} />
             <span className="flex-1" />
+            <button
+              type="submit" formAction={skipIncomeAction} formNoValidate
+              className="rounded-full bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600 active:scale-95 dark:bg-slate-800 dark:text-slate-300"
+            >
+              No llegó
+            </button>
             <button type="submit" className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-extrabold text-white shadow-sm shadow-emerald-500/40 active:scale-95">
               ✓ Ya llegó
             </button>

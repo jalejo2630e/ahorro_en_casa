@@ -445,12 +445,10 @@ assert.ok(!f.listCategories().some((c) => c.name === "Mi mascota"));
 assert.equal(f.exportMovements("2026-11").find((r) => r.concept === "Veterinario")!.category, ""); // el gasto sigue, sin categoría
 assert.throws(() => f.deleteCategory(nc.id), /No encuentro/);
 
-// ---- Ingreso semanal para gastos (no es sueldo): su propia tarjeta, fuera de "qué paga cada sueldo"
+// ---- Ingreso semanal extra (no es sueldo): por defecto un ingreso semanal ya es "para gastos"
 const domPlan = f.listIncomePlans().find((x) => x.name === "Ingreso dominical")!;
-const sueldosAntes = f.getIncomeBuckets("2026-12", today);
-assert.ok(sueldosAntes.some((b) => b.name === "Ingreso dominical")); // por defecto es sueldo
-f.updateIncomePlan(domPlan.id, { purpose: "gastos" });
-assert.ok(!f.getIncomeBuckets("2026-12", today).some((b) => b.name === "Ingreso dominical")); // ya no es sueldo
+assert.equal(domPlan.purpose, "gastos"); // sin elegir nada, un semanal es ingreso extra
+assert.ok(!f.getIncomeBuckets("2026-12", today).some((b) => b.name === "Ingreso dominical")); // fuera de los sueldos
 const semanas = f.getWeeklyIncomes("2026-12", today);
 assert.equal(semanas.length, 4); // domingos 6, 13, 20 y 27
 assert.equal(semanas[0].start, "2026-12-06");
@@ -463,22 +461,124 @@ f.markIncomeReceived(domPlan.id, "2026-12-06", today);
 const sem1 = f.getWeeklyIncomes("2026-12", today)[0];
 assert.equal(sem1.spent, gastadoAntes + 150_000); // lo gastado dentro de esa semana
 assert.equal(sem1.left, 200_000 - sem1.spent); // llegaron 200.000 → lo que queda
+assert.equal(sem1.reserve, null); // sin "para el mercado" no hay reparto
+// "Para el mercado": 150.000 al mercado y el resto libre
+f.updateIncomePlan(domPlan.id, { reserve: 150_000 });
+const semR = f.getWeeklyIncomes("2026-12", today)[0];
+assert.equal(semR.reserve, 150_000);
+assert.equal(semR.free, 50_000);
+f.updateIncomeReceived(domPlan.id, "2026-12-06", 180_000); // esa semana llegaron solo 180.000
+assert.equal(f.getWeeklyIncomes("2026-12", today)[0].free, 30_000);
+assert.throws(() => f.updateIncomePlan(domPlan.id, { reserve: -1 }));
+f.updateIncomePlan(domPlan.id, { reserve: null });
 f.unmarkIncomeReceived(domPlan.id, "2026-12-06");
+// "No llegó esta vez": se cierra en 0 y el mes cuenta con ese dinero de menos
+const baseSinSkip = f.getSummary("2026-12", today).incomeBase;
+assert.equal(f.skipIncomeOccurrence(domPlan.id, "2026-12-13").alreadyClosed, false);
+assert.equal(f.skipIncomeOccurrence(domPlan.id, "2026-12-13").alreadyClosed, true); // idempotente
+const sem2 = f.getWeeklyIncomes("2026-12", today).find((x) => x.key === "2026-12-13")!;
+assert.equal(sem2.skipped, true);
+assert.equal(sem2.got, 0);
+assert.equal(f.getSummary("2026-12", today).incomeBase, baseSinSkip - 200_000);
+assert.throws(() => f.skipIncomeOccurrence(domPlan.id, "2026-12-14")); // no es domingo
+f.updateIncomeReceived(domPlan.id, "2026-12-13", 200_000); // sí llegó: se anota el monto
+assert.equal(f.getWeeklyIncomes("2026-12", today).find((x) => x.key === "2026-12-13")!.skipped, false);
+f.unmarkIncomeReceived(domPlan.id, "2026-12-13");
+assert.equal(f.getSummary("2026-12", today).incomeBase, baseSinSkip);
+// Elegir otro tipo a mano: queda explícito
+f.updateIncomePlan(domPlan.id, { purpose: "sueldo" });
+assert.ok(f.getIncomeBuckets("2026-12", today).some((b) => b.name === "Ingreso dominical"));
+f.updateIncomePlan(domPlan.id, { purpose: "gastos" });
 
-// ---- "Se paga con": elegir a mano con qué sueldo se paga un pago
-f.updateIncomePlan(domPlan.id, { purpose: "sueldo" }); // vuelve a ser sueldo para probar la asignación
+// ---- "Se paga con": elegir a mano con qué ingreso (por nombre) se paga un pago
+const sueldos = f.listIncomePlans().filter((x) => x.purpose === "sueldo");
+assert.ok(sueldos.length >= 2);
 const bk = f.getIncomeBuckets("2026-12", today);
-assert.ok(bk.length >= 2);
 const luz = f.getPayments("2026-12", today).find((x) => x.name === "Addi")!;
-const slotAuto = bk.findIndex((b) => b.payments.some((x) => x.id === luz.id));
-const slotElegido = slotAuto === 0 ? 2 : 1;
-f.updatePayment(luz.id, { incomeSlot: slotElegido });
+const idxAuto = bk.findIndex((b) => b.payments.some((x) => x.id === luz.id));
+const otro = sueldos.find((x) => x.id !== bk[idxAuto].scheduleId)!;
+f.updatePayment(luz.id, { incomeSlot: otro.id });
 const bk2 = f.getIncomeBuckets("2026-12", today);
-assert.ok(bk2[slotElegido - 1].payments.some((x) => x.id === luz.id)); // manda lo elegido
-assert.throws(() => f.updatePayment(luz.id, { incomeSlot: 9 }));
+assert.ok(bk2.find((b) => b.scheduleId === otro.id)!.payments.some((x) => x.id === luz.id)); // manda lo elegido
+assert.equal(f.getPayments("2026-12", today).find((x) => x.id === luz.id)!.incomeSlotName, otro.name); // con su nombre
+assert.throws(() => f.updatePayment(luz.id, { incomeSlot: 99999 }), /no existe/);
 f.updatePayment(luz.id, { incomeSlot: null }); // vuelve a automático
 assert.equal(f.getPayments("2026-12", today).find((x) => x.id === luz.id)!.incomeSlot, null);
-f.updateIncomePlan(domPlan.id, { purpose: "gastos" }); // el semanal queda como ingreso para gastos
+
+// ---- Todos los montos se pueden corregir
+const gx = f.addExpense({ concept: "Cine", amount: 40_000, date: "2026-12-04" });
+const antesG = f.getSummary("2026-12", today).dailyExpenses;
+assert.equal(f.updateDailyEntry(gx.id, { amount: 55_000 }), true);
+assert.equal(f.getSummary("2026-12", today).dailyExpenses, antesG + 15_000);
+assert.throws(() => f.updateDailyEntry(gx.id, { amount: 0 }));
+assert.equal(f.updateDailyEntry(987654, { amount: 10 }), false);
+f.deleteExpense(gx.id);
+const ahor = f.addSavingsDeposit({ amount: 100_000, date: "2026-11-05" }, today);
+const savedAntes = f.getSavingsGoal("2026-11").saved;
+assert.equal(f.updateSavingsDeposit(ahor.id, 130_000), true);
+assert.equal(f.getSavingsGoal("2026-11").saved, savedAntes + 30_000);
+f.deleteSavingsDeposit(ahor.id);
+const pagoLuz = f.getPayments("2026-12", today).find((x) => x.name === "Energía")!;
+f.markPaid(pagoLuz.id, "2026-12", today);
+assert.equal(f.updatePaidPayment(pagoLuz.id, "2026-12", 140_000), true); // la luz llegó más cara
+assert.equal(f.getPayments("2026-12", today).find((x) => x.id === pagoLuz.id)!.effectiveAmount, 140_000);
+f.unmarkPaid(pagoLuz.id, "2026-12");
+assert.equal(f.updatePaidPayment(pagoLuz.id, "2026-12", 5), false); // sin pagar: no hay qué corregir
+const manual2 = f.addIncome({ concept: "Trabajo extra", amount: 100_000, date: "2026-12-03", savePercent: 20 });
+assert.equal(f.updateIncomeEntry(manual2.transaction.id, 150_000), true);
+const m2 = f.getIncomeEntries("2026-12").find((e) => e.id === manual2.transaction.id)!;
+assert.equal(m2.amount, 150_000);
+assert.equal(m2.saved, 30_000); // mismo 20% al ahorro
+f.deleteIncomeEntry(manual2.transaction.id);
+f.setSavingsGoal(2026, 1_500_000, 18_000_000);
+assert.equal(f.getSavingsGoal("2026-12").monthlyTarget, 1_500_000);
+assert.equal(f.getSavingsGoal("2026-12").yearlyTarget, 18_000_000);
+assert.throws(() => f.setSavingsGoal(2026, -1, 5));
+
+// ---- Bandeja "por confirmar": lo que propone la IA / el celular se aplica solo al confirmar
+const inbox = await import("./inbox");
+assert.equal(inbox.parseMoney("$45.000"), 45_000);
+assert.equal(inbox.parseMoney("1.250.000"), 1_250_000);
+assert.equal(inbox.parseMoney("$45,000.00"), 45_000);
+assert.equal(inbox.parseMoney("COP 2.500"), 2_500);
+assert.equal(inbox.parseMoney("abc"), null);
+const nGasto = inbox.parseNotification("Compra por $45.000 en EXITO CHAPINERO con tu tarjeta")!;
+assert.deepEqual([nGasto.kind, nGasto.amount], ["gasto", 45_000]);
+assert.ok(nGasto.concept.startsWith("EXITO"));
+const nIng = inbox.parseNotification("Recibiste una transferencia de $200.000 de Maria Perez")!;
+assert.deepEqual([nIng.kind, nIng.amount], ["ingreso", 200_000]);
+assert.equal(inbox.parseNotification("Hola, sin valores"), null);
+assert.throws(() => inbox.addPending({ text: "sin monto" }, today), /monto/);
+
+const gastosAntes = f.getSummary("2026-11", today).dailyExpenses;
+const p1 = inbox.addPending({ text: "Compra por $45.000 en EXITO CHAPINERO" }, today);
+assert.equal(p1.duplicate, false);
+assert.equal(inbox.addPending({ text: "Compra por $45.000 en EXITO CHAPINERO" }, today).duplicate, true); // mismo aviso: no se duplica
+assert.equal(inbox.countPending(), 1);
+assert.equal(f.getSummary("2026-11", today).dailyExpenses, gastosAntes); // pendiente: todavía no se anota nada
+inbox.confirmPending(p1.item.id, { amount: 47_000, category: "Alimentación" }, undefined, today); // lo corriges al confirmar
+assert.equal(f.getSummary("2026-11", today).dailyExpenses, gastosAntes + 47_000);
+assert.equal(inbox.countPending(), 0);
+assert.throws(() => inbox.confirmPending(p1.item.id, {}, undefined, today), /ya no está/);
+const p2 = inbox.addPending({ kind: "gasto", amount: 9_000, concept: "Tinto" }, today);
+assert.equal(inbox.dismissPending(p2.item.id), true); // descartar no anota nada
+assert.equal(f.getSummary("2026-11", today).dailyExpenses, gastosAntes + 47_000);
+// Pago: se busca la cuenta programada por nombre
+const welli0 = f.getPayments("2026-11", today).find((x) => x.name === "Welli")!;
+assert.notEqual(welli0.status, "pagado");
+const p3 = inbox.addPending({ kind: "pago", amount: 120_000, concept: "Welli cuota" }, today);
+assert.match(inbox.confirmPending(p3.item.id, {}, undefined, today).message, /Pagado «Welli»/);
+assert.equal(f.getPayments("2026-11", today).find((x) => x.name === "Welli")!.status, "pagado");
+f.unmarkPaid(welli0.id, "2026-11");
+// Ingreso: si coincide con uno esperado se marca recibido; si no, entra como dinero extra
+const p4 = inbox.addPending({ kind: "ingreso", amount: 190_000, concept: "domingo" }, today);
+assert.match(inbox.confirmPending(p4.item.id, {}, undefined, today).message, /Recibido «Ingreso dominical»/);
+const extra0 = f.getSummary("2026-11", today).extraReceived;
+const p5 = inbox.addPending({ kind: "ingreso", amount: 90_000, concept: "Regalo de la tía" }, today);
+assert.match(inbox.confirmPending(p5.item.id, {}, undefined, today).message, /dinero extra/);
+assert.equal(f.getSummary("2026-11", today).extraReceived, extra0 + 90_000);
+const aviso = inbox.pendingNotice({ kind: "gasto", amount: 45_000, concept: "Exito" });
+assert.ok(aviso.title.includes("45.000") && aviso.url === "/pendientes");
 
 // ---- Íconos y topes por categoría
 const catTope = f.addCategory("Comida fuera", "#ea580c", "🍔", 100_000);

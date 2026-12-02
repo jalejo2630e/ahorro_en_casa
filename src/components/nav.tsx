@@ -16,6 +16,7 @@ const ALL: Item[] = [
   { href: "/ahorro", label: "Ahorro", icon: "🐷", color: "#8b5cf6" },
   { href: "/anual", label: "Año", icon: "📊", color: "#14b8a6" },
   { href: "/categorias", label: "Categorías", icon: "🏷️", color: "#ec4899" },
+  { href: "/pendientes", label: "Por confirmar", icon: "🔔", color: "#f97316" },
   { href: "/cuenta", label: "Cuenta", icon: "👤", color: "#64748b" },
 ];
 const by = (href: string) => ALL.find((i) => i.href === href)!;
@@ -23,7 +24,7 @@ const by = (href: string) => ALL.find((i) => i.href === href)!;
 // Barra de abajo en el celular: 2 + botón "+" + 2 (el resto va en "Más")
 const LEFT = [by("/"), by("/gastos")];
 const RIGHT = [by("/pagos")];
-const MORE = [by("/ingresos"), by("/ahorro"), by("/anual"), by("/categorias"), by("/cuenta")];
+const MORE = [by("/pendientes"), by("/ingresos"), by("/ahorro"), by("/anual"), by("/categorias"), by("/cuenta")];
 
 // Atajos del "+": cada uno lleva directo al formulario de ingreso
 // `sheet`: se abre la hoja rápida sin salir de la pantalla; el resto lleva a su formulario
@@ -37,7 +38,7 @@ const QUICK: { href: string; label: string; hint: string; icon: string; color: s
 // Pantallas de acceso: sin menú
 const NO_NAV = new Set(["/login", "/setup"]);
 
-export function Nav({ categories = [] }: { categories?: QuickCategory[] }) {
+export function Nav({ categories = [], pending = 0 }: { categories?: QuickCategory[]; pending?: number }) {
   const pathname = usePathname();
   // La hoja abierta se asocia a la ruta: al navegar a otra pantalla se cierra sola
   const [open, setOpen] = useState<{ kind: "add" | "more"; path: string } | null>(null);
@@ -90,7 +91,10 @@ export function Nav({ categories = [] }: { categories?: QuickCategory[] }) {
           onClick={() => setSheet(sheet === "more" ? null : "more")}
           className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-bold ${moreActive || sheet === "more" ? "text-emerald-600" : "text-slate-400"}`}
         >
-          <span aria-hidden className={`grid size-9 place-items-center rounded-2xl text-xl ${moreActive ? "bg-emerald-100 dark:bg-emerald-950" : ""}`}>⋯</span>
+          <span aria-hidden className={`relative grid size-9 place-items-center rounded-2xl text-xl ${moreActive ? "bg-emerald-100 dark:bg-emerald-950" : ""}`}>
+            ⋯
+            {pending > 0 && <span className="absolute -right-1 -top-0.5 grid min-w-4 place-items-center rounded-full bg-orange-500 px-1 text-[10px] font-extrabold leading-4 text-white">{pending}</span>}
+          </span>
           Más
         </button>
       </nav>
@@ -109,6 +113,7 @@ export function Nav({ categories = [] }: { categories?: QuickCategory[] }) {
           >
             <span aria-hidden className="grid size-9 place-items-center rounded-xl text-lg" style={{ background: `${it.color}22` }}>{it.icon}</span>
             {it.label}
+            {it.href === "/pendientes" && pending > 0 && <span className="ml-auto rounded-full bg-orange-500 px-2 text-xs font-extrabold text-white">{pending}</span>}
           </Link>
         ))}
         <button
@@ -158,7 +163,10 @@ export function Nav({ categories = [] }: { categories?: QuickCategory[] }) {
               <div className="grid grid-cols-3 gap-3">
                 {MORE.map((m) => (
                   <Link key={m.href} href={m.href} onClick={() => setSheet(null)} className="flex flex-col items-center gap-1.5 rounded-2xl p-3 text-xs font-bold">
-                    <span aria-hidden className="grid size-12 place-items-center rounded-2xl text-2xl" style={{ background: `${m.color}22` }}>{m.icon}</span>
+                    <span aria-hidden className="relative grid size-12 place-items-center rounded-2xl text-2xl" style={{ background: `${m.color}22` }}>
+                      {m.icon}
+                      {m.href === "/pendientes" && pending > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-orange-500 px-1.5 text-[10px] font-extrabold text-white">{pending}</span>}
+                    </span>
                     {m.label}
                   </Link>
                 ))}

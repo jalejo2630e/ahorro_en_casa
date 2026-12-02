@@ -38,7 +38,7 @@ export function QuickPayRow({ p, month }: { p: Payment; month: string }) {
         <p className="truncate font-bold">{p.name}</p>
         <p className={`text-xs font-semibold ${p.status === "urgente" ? "text-red-600" : "text-slate-500"}`}>
           día {Number(p.due.slice(8))} · {when(p)}
-          {p.incomeSlot != null && <> · con sueldo {p.incomeSlot}</>}
+          {p.incomeSlotName && <> · con {p.incomeSlotName}</>}
         </p>
       </div>
       <p className="shrink-0 font-extrabold tabular-nums">{cop(p.effectiveAmount)}</p>

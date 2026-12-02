@@ -31,3 +31,18 @@ function json(status: number, message: string) {
     headers: { "content-type": "application/json", ...(status === 401 ? { "www-authenticate": "Bearer" } : {}) },
   });
 }
+
+/**
+ * Buzón de "por confirmar" (/api/inbox): acepta peticiones de internet (el celular) con un token propio.
+ * Es seguro exponerlo porque solo CREA movimientos pendientes: nada se aplica hasta que confirmas en la app.
+ */
+export function authorizeInbox(req: Request): Response | null {
+  const expected = process.env.INBOX_TOKEN;
+  if (!expected || expected.length < 24) return json(503, "Buzón deshabilitado: define INBOX_TOKEN (mínimo 24 caracteres)");
+  const header = req.headers.get("authorization") ?? "";
+  const given = header.startsWith("Bearer ") ? header.slice(7) : "";
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return json(401, "Token inválido");
+  return null;
+}

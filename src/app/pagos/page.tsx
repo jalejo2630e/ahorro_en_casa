@@ -7,7 +7,7 @@ import { DOT } from "@/components/status-badge";
 import { cop, monthLabel } from "@/lib/format";
 import { BeforeStartNotice } from "@/components/before-start";
 import { MonthTabs } from "@/components/month-tabs";
-import { daysInMonth, getPayments, getStartMonth, listCategories, monthOf, parseMonth, toISO } from "@/lib/finance";
+import { daysInMonth, getPayments, listIncomePlans, getStartMonth, listCategories, monthOf, parseMonth, toISO } from "@/lib/finance";
 import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Pagos obligatorios · Ahorro en casa" };
@@ -38,6 +38,7 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/pagos">["s
   }
 
   const payments = getPayments(month, today);
+  const incomePlans = listIncomePlans().filter((x) => x.purpose === "sueldo").map((x) => ({ id: x.id, name: x.name }));
   const totals = {
     total: payments.reduce((a, p) => a + p.effectiveAmount, 0),
     paid: payments.filter((p) => p.status === "pagado").reduce((a, p) => a + p.effectiveAmount, 0),
@@ -88,7 +89,7 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/pagos">["s
           <p className="py-6 text-center text-sm text-slate-500">No hay obligaciones configuradas.</p>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-            {payments.map((p) => <PaymentRow key={p.id} p={p} month={month} today={today} />)}
+            {payments.map((p) => <PaymentRow key={p.id} p={p} month={month} today={today} incomePlans={incomePlans} />)}
           </ul>
         )}
       </section>
@@ -96,7 +97,7 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/pagos">["s
       <details id="nuevo" open={sp.nuevo ? true : undefined} className="card scroll-mt-4">
         <summary className="cursor-pointer font-extrabold text-amber-600">+ Agregar un pago</summary>
         <div className="mt-3 max-w-md">
-          <NewPaymentForm month={month} categories={listCategories().map((c) => c.name)} />
+          <NewPaymentForm month={month} categories={listCategories().map((c) => c.name)} incomePlans={incomePlans} />
         </div>
       </details>
     </div>

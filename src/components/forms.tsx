@@ -7,14 +7,14 @@ export const input =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 export const label = "block text-sm font-medium mb-1";
 
-const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
+export type IncomeChoice = { id: number; name: string };
 
-/** "Se paga con": elige uno de los sueldos del mes o déjalo en automático (por fecha). */
-export function SlotSelect({ id, value, className }: { id?: string; value?: number | null; className: string }) {
+/** "Se paga con": elige uno de tus ingresos (por su nombre) o déjalo en automático (según la fecha). */
+export function SlotSelect({ id, value, className, plans }: { id?: string; value?: number | null; className: string; plans: IncomeChoice[] }) {
   return (
     <select id={id} name="slot" defaultValue={value ?? ""} className={className}>
       <option value="">Automático (según la fecha)</option>
-      {SLOTS.map((n) => <option key={n} value={n}>Sueldo {n}</option>)}
+      {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
     </select>
   );
 }

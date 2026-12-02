@@ -31,6 +31,9 @@ function migrate(conn: Database.Database) {
     "CREATE TABLE IF NOT EXISTS `push_subscriptions` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`endpoint` text NOT NULL,\n\t`p256dh` text NOT NULL,\n\t`auth` text NOT NULL,\n\t`user_id` integer,\n\t`created_at` text DEFAULT CURRENT_TIMESTAMP NOT NULL\n);",
   );
   conn.exec("CREATE UNIQUE INDEX IF NOT EXISTS `push_subscriptions_endpoint_unique` ON `push_subscriptions` (`endpoint`);");
+  conn.exec(
+    "CREATE TABLE IF NOT EXISTS `pending_items` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`kind` text NOT NULL,\n\t`amount` integer NOT NULL,\n\t`concept` text NOT NULL,\n\t`category` text,\n\t`date` text NOT NULL,\n\t`raw` text,\n\t`source` text DEFAULT 'webhook' NOT NULL,\n\t`status` text DEFAULT 'pendiente' NOT NULL,\n\t`dedupe_key` text,\n\t`created_at` text DEFAULT CURRENT_TIMESTAMP NOT NULL\n);",
+  );
   // payment_schedule.import_key: nombre original para que `db:import` no duplique pagos renombrados.
   // Se rellena con el nombre actual (solo filas que aún no la tienen).
   const payCols = conn.prepare("pragma table_info(payment_schedule)").all() as { name: string }[];
@@ -50,6 +53,7 @@ function migrate(conn: Database.Database) {
   // income_schedule.purpose: sueldo (vacío) o ingreso extra para gastos de la semana ("gastos")
   const incCols = conn.prepare("pragma table_info(income_schedule)").all() as { name: string }[];
   if (incCols.length > 0 && !incCols.some((c) => c.name === "purpose")) conn.exec("ALTER TABLE `income_schedule` ADD `purpose` text;");
+  if (incCols.length > 0 && !incCols.some((c) => c.name === "reserve")) conn.exec("ALTER TABLE `income_schedule` ADD `reserve` integer;");
   // categories.icon / categories.budget: emoji y tope mensual de la categoría
   const catCols = conn.prepare("pragma table_info(categories)").all() as { name: string }[];
   if (catCols.length > 0 && !catCols.some((c) => c.name === "icon")) conn.exec("ALTER TABLE `categories` ADD `icon` text;");

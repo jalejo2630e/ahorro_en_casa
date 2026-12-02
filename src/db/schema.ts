@@ -82,7 +82,7 @@ export const paymentSchedule = sqliteTable("payment_schedule", {
   // pone endMonth, así los meses anteriores conservan su historial. Van AL FINAL de la tabla.
   startMonth: text("start_month"),
   endMonth: text("end_month"),
-  // Con qué sueldo del mes se paga (1 = el primero, 2 = el segundo…); vacío = se reparte solo por fecha. Va AL FINAL.
+  // Con qué ingreso (id de income_schedule) se paga; vacío = se reparte solo por fecha. Va AL FINAL.
   incomeSlot: integer("income_slot"),
 });
 
@@ -113,6 +113,8 @@ export const incomeSchedule = sqliteTable("income_schedule", {
   // "gastos" = ingreso extra para los gastos de la semana (p. ej. el del domingo para el mercado): no es un sueldo.
   // Vacío = sueldo. Va AL FINAL de la tabla.
   purpose: text("purpose"),
+  // Cuánto de cada pago se separa para el mercado / gastos de la semana (solo ingresos "para gastos"); vacío = nada
+  reserve: integer("reserve"),
 });
 
 // Cada ocurrencia esperada que ya se marcó como recibida.
@@ -176,3 +178,18 @@ export const pushSubscriptions = sqliteTable("push_subscriptions", {
   userId: integer("user_id"),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (t) => [uniqueIndex("push_subscriptions_endpoint_unique").on(t.endpoint)]);
+
+// Movimientos propuestos por la IA del celular o por una automatización: esperan tu confirmación antes de aplicarse
+export const pendingItems = sqliteTable("pending_items", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  kind: text("kind", { enum: ["gasto", "ingreso", "pago"] }).notNull(),
+  amount: integer("amount").notNull(),
+  concept: text("concept").notNull(),
+  category: text("category"),
+  date: text("date").notNull(), // YYYY-MM-DD
+  raw: text("raw"), // texto original (SMS / notificación)
+  source: text("source").notNull().default("webhook"), // webhook | mcp
+  status: text("status", { enum: ["pendiente", "confirmado", "descartado"] }).notNull().default("pendiente"),
+  dedupeKey: text("dedupe_key"),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});

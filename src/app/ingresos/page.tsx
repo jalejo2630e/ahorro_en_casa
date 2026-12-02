@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { deleteIncomeEntryAction } from "@/app/actions";
+import { deleteIncomeEntryAction, updateIncomeEntryAmountAction } from "@/app/actions";
+import { EditAmount } from "@/components/edit-amount";
 import { PageHero } from "@/components/page-hero";
 import { BeforeStartNotice } from "@/components/before-start";
 import { IncomeBuckets } from "@/components/income-buckets";
@@ -101,7 +102,7 @@ async function Income({ searchParams }: { searchParams: PageProps<"/ingresos">["
               <>
                 <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                   {entries.map((e) => (
-                    <li key={e.id} className="flex items-center gap-3 py-2.5 text-sm">
+                    <li key={e.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
                       <span className="w-8 shrink-0 text-center font-semibold tabular-nums">{Number(e.date.slice(8))}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{e.concept}</span>
@@ -111,7 +112,11 @@ async function Income({ searchParams }: { searchParams: PageProps<"/ingresos">["
                           {e.saved > 0 && ` · apartó ${cop(e.saved)}`}
                         </span>
                       </span>
-                      <span className="font-semibold tabular-nums">{cop(e.amount)}</span>
+                      {e.linked ? (
+                        <span className="font-semibold tabular-nums">{cop(e.amount)}</span>
+                      ) : (
+                        <EditAmount action={updateIncomeEntryAmountAction} fields={{ id: e.id }} amount={e.amount} label={e.concept} className="font-semibold" />
+                      )}
                       {e.linked ? (
                         <span className="w-6" aria-hidden />
                       ) : (
@@ -137,7 +142,7 @@ async function Income({ searchParams }: { searchParams: PageProps<"/ingresos">["
             )}
           </section>
 
-          <section className={card} aria-label="Ingresos programados">
+          <section id="programados" className={`${card} scroll-mt-4`} aria-label="Ingresos programados">
             <h2 className="mb-1 text-lg font-extrabold">Mis ingresos programados</h2>
             {plans.length === 0 ? (
               <p className="py-4 text-center text-sm text-slate-500">Todavía no tienes ninguno.</p>
@@ -151,7 +156,7 @@ async function Income({ searchParams }: { searchParams: PageProps<"/ingresos">["
                       plan={{
                         id: p.id, name: p.name, amount: p.amount, frequency: p.frequency,
                         frequencyLabel: FREQUENCY_LABEL[p.frequency], description: describeRule(p.rule),
-                        dayOfMonth: p.dayOfMonth, savePercent: p.savePercent, purpose: p.purpose === "gastos" ? "gastos" : "sueldo", payments: n, monthTotal: p.amount * n,
+                        dayOfMonth: p.dayOfMonth, savePercent: p.savePercent, purpose: p.purpose === "gastos" ? "gastos" : "sueldo", reserve: p.reserve ?? null, payments: n, monthTotal: p.amount * n,
                       }}
                     />
                   );

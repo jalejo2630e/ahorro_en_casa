@@ -8,6 +8,7 @@ import { QuickPayRow } from "@/components/quick-pay";
 import { WeeklyIncomes } from "@/components/weekly-incomes";
 import { cop, iconFor, MEDAL_LABEL, monthLabel, pct } from "@/lib/format";
 import { CategoryBudgets } from "@/components/category-budgets";
+import { countPending } from "@/lib/inbox";
 import { OpenQuick } from "@/components/quick-add";
 import {
   getBudget, getCategoryBudgets, getExpensesByCategory, getIncomeBuckets, getWeeklyIncomes, getPayments, getSavingsGoal, getStartMonth, getSummary,
@@ -83,6 +84,14 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
       </header>
 
       <MonthTabs path="/" month={month} todayMonth={monthOf(today)} />
+
+      {countPending() > 0 && (
+        <Link href="/pendientes" className="flex items-center gap-3 rounded-2xl bg-orange-100 px-4 py-3 text-sm font-bold text-orange-800 shadow-sm dark:bg-orange-950 dark:text-orange-200">
+          <span aria-hidden className="text-2xl">🔔</span>
+          <span className="flex-1">Tienes {countPending()} movimiento(s) por confirmar</span>
+          <span aria-hidden>→</span>
+        </Link>
+      )}
 
       <section aria-label="Total libre" className={`hero ${neg ? "hero-neg" : ""} p-5`}>
         <p className="text-sm font-bold opacity-90">Total libre del mes</p>

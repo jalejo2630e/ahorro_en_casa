@@ -1,7 +1,9 @@
-import { markPaidAction, unmarkPaidAction } from "@/app/actions";
+import { markPaidAction, unmarkPaidAction, updatePaidAmountAction } from "@/app/actions";
 import { daysInMonth, monthOf } from "@/lib/dates";
 import { cop, iconFor } from "@/lib/format";
 import type { getPayments } from "@/lib/finance";
+import { EditAmount } from "./edit-amount";
+import type { IncomeChoice } from "./forms";
 import { PaymentName } from "./rename-payment";
 import { StatusBadge } from "./status-badge";
 
@@ -21,7 +23,7 @@ const field =
  * Fila de pago pensada para celular: arriba el ícono, el nombre y el monto; abajo el estado y UN botón
  * grande ("✓ Pagar"). Si pagaste otro monto u otro día, está escondido en "Pagué otro monto o día".
  */
-export function PaymentRow({ p, month, today }: { p: Payment; month: string; today: string }) {
+export function PaymentRow({ p, month, today, incomePlans }: { p: Payment; month: string; today: string; incomePlans: IncomeChoice[] }) {
   // Día en que se pagó: dentro del mes del pago y nunca en el futuro (un mes futuro no tiene días ya pasados)
   const cur = monthOf(today);
   const dateMax = month > cur ? null : month === cur ? today : `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
@@ -33,14 +35,14 @@ export function PaymentRow({ p, month, today }: { p: Payment; month: string; tod
           {iconFor(p.category, p.categoryIcon)}
         </div>
         <div className="min-w-0 flex-1">
-          <PaymentName id={p.id} name={p.name} amount={p.amount} day={p.dayOfMonth} month={month} slot={p.incomeSlot} />
+          <PaymentName id={p.id} name={p.name} amount={p.amount} day={p.dayOfMonth} month={month} slot={p.incomeSlot} incomePlans={incomePlans} />
           <p className="text-xs text-slate-500">
             Día {Number(p.due.slice(8))} · {p.category ?? "Sin categoría"}
             {p.priority === "critica" && <span className="font-bold text-red-600"> · crítica</span>}
           </p>
           <p className={`text-xs font-semibold ${p.status === "urgente" ? "text-red-600" : "text-slate-500"}`}>{when(p)}</p>
-          {p.incomeSlot != null ? (
-            <p className="text-xs font-semibold text-sky-600">💼 Se paga con el sueldo {p.incomeSlot}</p>
+          {p.incomeSlot != null && p.incomeSlotName ? (
+            <p className="text-xs font-semibold text-sky-600">💼 Se paga con {p.incomeSlotName}</p>
           ) : (
             p.fundingSource && <p className="text-xs text-slate-400">Se paga con: {p.fundingSource}</p>
           )}
@@ -53,6 +55,12 @@ export function PaymentRow({ p, month, today }: { p: Payment; month: string; tod
         </div>
       </div>
 
+      {p.status === "pagado" && (
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-1 text-xs text-slate-500">
+          ¿Pagaste otro monto?
+          <EditAmount action={updatePaidAmountAction} fields={{ scheduleId: p.id, month }} amount={p.effectiveAmount} label={p.name} className="font-bold text-slate-700 dark:text-slate-200" />
+        </div>
+      )}
       {p.status === "pagado" ? (
         <form action={unmarkPaidAction} className="mt-2 flex items-center justify-between gap-2">
           <StatusBadge status="pagado" />

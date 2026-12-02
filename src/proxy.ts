@@ -25,5 +25,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // /api/mcp tiene su propia autenticación (token Bearer + solo localhost); los estáticos de Next quedan fuera.
-  matcher: ["/((?!api/mcp|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api/mcp|api/inbox|_next/static|_next/image|favicon.ico).*)"],
 };

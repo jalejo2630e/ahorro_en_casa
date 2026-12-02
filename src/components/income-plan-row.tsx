@@ -10,6 +10,7 @@ const field =
 type Plan = {
   id: number; name: string; amount: number; frequency: string; frequencyLabel: string; description: string;
   dayOfMonth: number | null; savePercent: number; payments: number; monthTotal: number; purpose: "sueldo" | "gastos";
+  reserve: number | null;
 };
 
 /** Un ingreso programado con ✎ para editar nombre, monto, % de ahorro y (si es mensual) el día de cobro. */
@@ -47,9 +48,13 @@ export function IncomePlanRow({ plan }: { plan: Plan }) {
           <label className="block text-xs font-medium">
             Tipo de ingreso
             <select name="purpose" defaultValue={plan.purpose} className={`${field} mt-0.5`}>
-              <option value="sueldo">💼 Sueldo (paga mis pagos fijos)</option>
-              <option value="gastos">🛒 Ingreso extra para gastos (mercado, semana…)</option>
+              <option value="sueldo">💼 Sueldo o ingreso fijo (paga mis pagos)</option>
+              <option value="gastos">🛒 Ingreso extra (mercado y gastos de la semana)</option>
             </select>
+          </label>
+          <label className="block text-xs font-medium">
+            De cada pago, va al mercado <span className="font-normal text-slate-500">(solo ingreso extra; vacío = nada)</span>
+            <input name="reserve" defaultValue={plan.reserve ? plan.reserve.toLocaleString("es-CO") : ""} inputMode="numeric" className={`${field} mt-0.5 text-right tabular-nums`} placeholder="Ej: 150.000" />
           </label>
           {monthly ? (
             <label className="block text-xs font-medium">
@@ -89,7 +94,8 @@ export function IncomePlanRow({ plan }: { plan: Plan }) {
           </button>
         </p>
         <p className="text-xs text-slate-500">
-          {plan.purpose === "gastos" ? "🛒 Para gastos" : "💼 Sueldo"} · {plan.frequencyLabel} · {plan.description} · {cop(plan.amount)} c/u
+          {plan.purpose === "gastos" ? "🛒 Ingreso extra" : "💼 Sueldo"} · {plan.frequencyLabel} · {plan.description} · {cop(plan.amount)} c/u
+          {plan.purpose === "gastos" && plan.reserve ? ` · ${cop(plan.reserve)} al mercado` : ""}
           {plan.savePercent > 0 && ` · ${plan.savePercent}% al ahorro`}
         </p>
       </div>
