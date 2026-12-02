@@ -6,9 +6,11 @@ type Week = ReturnType<typeof getWeeklyIncomes>[number];
 
 const DAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const dayText = (iso: string) => {
-  const d = new Date(iso + "T00:00:00Z");
-  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+
+const rangeText = (a: string, b: string) => {
+  const d1 = new Date(a + "T00:00:00Z"), d2 = new Date(b + "T00:00:00Z");
+  const m = d1.getUTCMonth() === d2.getUTCMonth() ? "" : ` ${MONTHS[d1.getUTCMonth()]}`;
+  return `${DAYS[d1.getUTCDay()]} ${d1.getUTCDate()}${m} → ${DAYS[d2.getUTCDay()]} ${d2.getUTCDate()} ${MONTHS[d2.getUTCMonth()]}`;
 };
 
 /**
@@ -22,8 +24,8 @@ export function WeeklyIncomes({ weeks, month }: { weeks: Week[]; month: string }
     <section aria-label="Ingreso semanal para gastos" className="space-y-3">
       <div className="flex items-end justify-between gap-2">
         <div>
-          <h2 className="text-lg font-extrabold">🛒 Ingreso semanal para gastos</h2>
-          <p className="text-xs text-slate-500">No es sueldo: es lo que llega cada semana para el mercado y el día a día.</p>
+          <h2 className="text-lg font-extrabold">🛒 Ingreso semanal</h2>
+          <p className="text-xs text-slate-500">No es sueldo: llega cada semana para el mercado y el día a día.</p>
         </div>
         <Link href={`/ingresos?mes=${month}`} className="shrink-0 text-sm font-bold text-sky-600">Anotar →</Link>
       </div>
@@ -38,15 +40,13 @@ export function WeeklyIncomes({ weeks, month }: { weeks: Week[]; month: string }
             >
               <header className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
-                    {dayText(w.start)} → {dayText(w.end)}
-                  </p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{rangeText(w.start, w.end)}</p>
                   <p className="text-xl font-extrabold tabular-nums">
                     {cop(w.got)}
                     {w.status !== "recibido" && <span className="ml-1 text-xs font-bold text-slate-400">esperado</span>}
                   </p>
                 </div>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${
                   w.status === "recibido" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
                   : w.status === "atrasado" ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
                   : "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"}`}>

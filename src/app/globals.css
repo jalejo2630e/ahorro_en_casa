@@ -58,6 +58,9 @@ button[type="submit"] {
   .card { background: #151c33; box-shadow: none; }
 }
 
+.card h2, .card summary { font-weight: 800; }
+.card h2 { font-size: 1.05rem; }
+
 /* Cabecera con degradado (resumen del mes) */
 .hero {
   background: linear-gradient(135deg, #10b981 0%, #0ea5e9 100%);

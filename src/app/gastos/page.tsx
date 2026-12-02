@@ -145,21 +145,21 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/gastos">["
       <div className="grid gap-6 md:grid-cols-5">
         <div className="space-y-6 md:col-span-2">
           <section id="registrar" className={`${card} scroll-mt-4`} aria-label="Registrar gasto">
-            <h2 className="mb-3 font-semibold">Registrar gasto</h2>
+            <h2 className="mb-3 text-lg font-extrabold">Registrar gasto</h2>
             <ExpenseForm categories={categories} />
             <p className="mt-3 text-xs text-slate-500">
               ¿Falta una categoría? <Link href="/categorias" className="underline">Crea o edita las tuyas</Link>.
             </p>
           </section>
           <section className={card} aria-label="Registrar dinero extra">
-            <h2 className="mb-1 font-semibold">Recibí dinero</h2>
+            <h2 className="mb-1 text-lg font-extrabold">Recibí dinero</h2>
             <p className="mb-3 text-xs text-slate-500">Un regalo, una devolución… Suma a lo que puedes gastar; no cuenta como sueldo.</p>
             <ExtraForm />
           </section>
         </div>
 
         <section className={`${card} md:col-span-3`} aria-label="Historial día a día">
-          <h2 className="mb-1 font-semibold">Día a día</h2>
+          <h2 className="mb-1 text-lg font-extrabold">Día a día</h2>
           {weekList.length === 0 && loose.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">
               {isFuture ? "Este mes todavía no empieza." : `Aún no hay movimientos en ${monthLabel(month)}.`}

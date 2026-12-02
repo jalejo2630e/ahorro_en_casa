@@ -88,7 +88,7 @@ async function Year({ searchParams }: { searchParams: PageProps<"/anual">["searc
             return (
               <li key={m.month}>
                 <div className="rounded-2xl border border-dashed border-slate-300 p-4 text-slate-400 dark:border-slate-700">
-                  <h2 className="font-semibold">{monthLabel(m.month).split(" ")[0]}</h2>
+                  <h2 className="text-lg font-extrabold">{monthLabel(m.month).split(" ")[0]}</h2>
                   <p className="mt-2 text-xs">Antes de tu inicio</p>
                 </div>
               </li>
@@ -103,7 +103,7 @@ async function Year({ searchParams }: { searchParams: PageProps<"/anual">["searc
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <h2 className="font-semibold">{monthLabel(m.month).split(" ")[0]}</h2>
+                  <h2 className="text-lg font-extrabold">{monthLabel(m.month).split(" ")[0]}</h2>
                   {isCurrent && <span className="text-xs font-semibold text-emerald-600">Mes actual</span>}
                   {!isCurrent && m.medal !== "ninguna" && <span className="text-xs">{MEDAL_LABEL[m.medal]}</span>}
                 </div>

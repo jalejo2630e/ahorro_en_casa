@@ -69,7 +69,7 @@ async function Calendar({ searchParams }: { searchParams: PageProps<"/pagos">["s
             return (
               <div
                 key={iso}
-                className={`flex min-h-12 flex-col items-center rounded-lg p-1 text-sm ${iso === today ? "bg-emerald-50 ring-1 ring-emerald-500 dark:bg-emerald-950" : ""}`}
+                className={`flex min-h-10 flex-col items-center rounded-lg p-0.5 text-sm ${iso === today ? "bg-emerald-50 ring-1 ring-emerald-500 dark:bg-emerald-950" : ""}`}
               >
                 <span className={iso === today ? "font-bold" : ""}>{day}</span>
                 <span className="mt-0.5 flex flex-wrap justify-center gap-0.5">

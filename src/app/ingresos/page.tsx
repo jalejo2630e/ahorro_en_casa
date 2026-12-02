@@ -1,8 +1,6 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
-import {
-  deleteIncomeEntryAction, markIncomeReceivedAction, unmarkIncomeReceivedAction, updateIncomeReceivedAction,
-} from "@/app/actions";
+import { deleteIncomeEntryAction } from "@/app/actions";
 import { PageHero } from "@/components/page-hero";
 import { BeforeStartNotice } from "@/components/before-start";
 import { IncomeBuckets } from "@/components/income-buckets";
@@ -10,7 +8,7 @@ import { WeeklyIncomes } from "@/components/weekly-incomes";
 import { IncomeForm } from "@/components/income-form";
 import { IncomePlanRow } from "@/components/income-plan-row";
 import { MonthTabs } from "@/components/month-tabs";
-import { StatusBadge } from "@/components/status-badge";
+import { IncomeRow } from "@/components/income-row";
 import { cop, monthLabel } from "@/lib/format";
 import {
   getIncomeBuckets, getIncomeEntries, getWeeklyIncomes, getIncomePlan, getStartMonth, getSummary, listIncomePlans, monthOf, parseMonth, toISO,
@@ -21,12 +19,6 @@ import { requireUser } from "@/lib/auth";
 export const metadata = { title: "Ingresos · Ahorro en casa" };
 
 const card = "card";
-
-const BADGE = {
-  recibido: { status: "pagado", label: "Recibido" },
-  pendiente: { status: "pendiente", label: "Pendiente" },
-  atrasado: { status: "urgente", label: "Atrasado" },
-} as const;
 
 export default function IncomePage({ searchParams }: PageProps<"/ingresos">) {
   return (
@@ -79,105 +71,26 @@ async function Income({ searchParams }: { searchParams: PageProps<"/ingresos">["
 
       <div className="grid gap-6 md:grid-cols-5">
         <section id="registrar" className={`${card} scroll-mt-4 md:col-span-2`} aria-label="Registrar ingreso">
-          <h2 className="mb-3 font-semibold">Registrar ingreso</h2>
+          <h2 className="mb-3 text-lg font-extrabold">Registrar ingreso</h2>
           <IncomeForm month={month} />
         </section>
 
         <div className="space-y-6 md:col-span-3">
           <section className={card} aria-label="Pagos esperados del mes">
-            <h2 className="mb-1 font-semibold">Pagos esperados</h2>
+            <h2 className="mb-1 text-lg font-extrabold">Pagos esperados</h2>
             {rows.length === 0 ? (
               <p className="py-6 text-center text-sm text-slate-500">
                 No hay ingresos programados. Agrega uno con frecuencia diaria, semanal, quincenal o mensual.
               </p>
             ) : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                {rows.map((r) => {
-                  const b = BADGE[r.status];
-                  return (
-                    <li key={`${r.scheduleId}-${r.key}`} className="py-3">
-                     <div className="flex items-start gap-3">
-                      <div className="w-10 shrink-0 text-center">
-                        {r.date ? (
-                          <>
-                            <p className="text-xl font-bold leading-none">{Number(r.date.slice(8))}</p>
-                            <p className="text-[10px] uppercase text-slate-500">día</p>
-                          </>
-                        ) : (
-                          <p className="text-[10px] uppercase leading-tight text-slate-500">sin día fijo</p>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="break-words font-medium">{r.name}</p>
-                        {r.receivedAmount != null && r.receivedAmount !== r.amount && (
-                          <p className={`text-xs font-semibold ${r.extra > 0 ? "text-emerald-600" : "text-amber-600"}`}>
-                            Llegó {cop(r.receivedAmount)} · {r.extra > 0 ? `${cop(r.extra)} de más, cuenta como extra` : `${cop(r.amount - r.receivedAmount)} menos de lo esperado`}
-                          </p>
-                        )}
-                        {r.savePercent > 0 && <p className="text-xs text-slate-500">Aparta {r.savePercent}% al ahorro</p>}
-                      </div>
-                        <p className="shrink-0 font-semibold tabular-nums">{cop(r.receivedAmount ?? r.amount)}</p>
-                     </div>
-                      <div className="mt-2 pl-[3.25rem]">
-                        {r.status === "recibido" ? (
-                          <>
-                          <form action={unmarkIncomeReceivedAction} className="flex items-center justify-end gap-3">
-                            <StatusBadge status={b.status} label={b.label} />
-                            <input type="hidden" name="scheduleId" value={r.scheduleId} />
-                            <input type="hidden" name="key" value={r.key} />
-                            <button
-                              type="submit"
-                              className="px-1 py-1.5 text-xs text-slate-500 underline hover:text-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                            >
-                              Deshacer
-                            </button>
-                          </form>
-                          <form action={updateIncomeReceivedAction} className="mt-2 flex flex-wrap items-center justify-end gap-2">
-                            <input type="hidden" name="scheduleId" value={r.scheduleId} />
-                            <input type="hidden" name="key" value={r.key} />
-                            <input
-                              name="amount"
-                              inputMode="numeric"
-                              required
-                              placeholder={(r.receivedAmount ?? r.amount).toLocaleString("es-CO")}
-                              aria-label={`Monto real que llegó de ${r.name}`}
-                              className="w-28 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-right text-xs tabular-nums dark:border-slate-700 dark:bg-slate-900"
-                            />
-                            <button type="submit" className="rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700">
-                              Corregir monto
-                            </button>
-                          </form>
-                          </>
-                        ) : (
-                          <form action={markIncomeReceivedAction} className="flex flex-wrap items-center justify-end gap-2">
-                            <StatusBadge status={b.status} label={b.label} />
-                            <input type="hidden" name="scheduleId" value={r.scheduleId} />
-                            <input type="hidden" name="key" value={r.key} />
-                            <input
-                              name="amount"
-                              inputMode="numeric"
-                              placeholder={r.amount.toLocaleString("es-CO")}
-                              aria-label={`Monto recibido de ${r.name} (vacío = ${cop(r.amount)})`}
-                              className="w-24 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-right text-xs tabular-nums dark:border-slate-700 dark:bg-slate-900"
-                            />
-                            <button
-                              type="submit"
-                              className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-                            >
-                              Marcar recibido
-                            </button>
-                          </form>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
+                {rows.map((r) => <IncomeRow key={`${r.scheduleId}-${r.key}`} r={r} />)}
               </ul>
             )}
           </section>
 
           <section className={card} aria-label="Ingresos recibidos">
-            <h2 className="mb-1 font-semibold">Ingresos recibidos</h2>
+            <h2 className="mb-1 text-lg font-extrabold">Ingresos recibidos</h2>
             <p className="mb-2 text-xs text-slate-500">
               Todo lo que ya entró en {monthLabel(month)}. Si un sueldo aparece dos veces, quita el registrado a mano (✕) o
               deshaz el que marcaste en “Pagos esperados”.
@@ -225,7 +138,7 @@ async function Income({ searchParams }: { searchParams: PageProps<"/ingresos">["
           </section>
 
           <section className={card} aria-label="Ingresos programados">
-            <h2 className="mb-1 font-semibold">Mis ingresos programados</h2>
+            <h2 className="mb-1 text-lg font-extrabold">Mis ingresos programados</h2>
             {plans.length === 0 ? (
               <p className="py-4 text-center text-sm text-slate-500">Todavía no tienes ninguno.</p>
             ) : (

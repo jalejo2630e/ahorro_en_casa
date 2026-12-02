@@ -44,7 +44,7 @@ async function Account() {
       </header>
 
       <section className={card} aria-label="Avisos de pagos">
-        <h2 className="mb-1 font-semibold">Avisos de pagos en el celular</h2>
+        <h2 className="mb-1 text-lg font-extrabold">Avisos de pagos en el celular</h2>
         <p className="mb-3 text-xs text-slate-500">
           Cada día a partir de las 8 a. m. te avisa de los pagos que vencen hoy, mañana o ya vencieron. Funciona con la app cerrada;
           actívalo en cada celular donde lo quieras.
@@ -53,7 +53,7 @@ async function Account() {
       </section>
 
       <section className={card} aria-label="Cambiar PIN">
-        <h2 className="mb-3 font-semibold">Cambiar mi PIN</h2>
+        <h2 className="mb-3 text-lg font-extrabold">Cambiar mi PIN</h2>
         <div className="max-w-sm">
           <ChangePinForm />
         </div>
@@ -62,7 +62,7 @@ async function Account() {
       {me.role === "admin" && (
         <>
           <section className={card} aria-label="Usuarios">
-            <h2 className="mb-1 font-semibold">Usuarios</h2>
+            <h2 className="mb-1 text-lg font-extrabold">Usuarios</h2>
             <p className="mb-2 text-xs text-slate-500">
               Todos comparten las mismas finanzas; cada movimiento queda con el nombre de quien lo registró.
             </p>
@@ -93,7 +93,7 @@ async function Account() {
           </section>
 
           <section className={card} aria-label="Copia de seguridad">
-            <h2 className="mb-1 font-semibold">Copia de seguridad</h2>
+            <h2 className="mb-1 text-lg font-extrabold">Copia de seguridad</h2>
             <p className="mb-3 text-xs text-slate-500">
               La app guarda un respaldo diario en el servidor, pero en el mismo disco. Descarga una copia y guárdala en tu Drive o
               en tu PC de vez en cuando (por ejemplo una vez al mes).
@@ -108,7 +108,7 @@ async function Account() {
           </section>
 
           <section className={card} aria-label="Crear usuario">
-            <h2 className="mb-3 font-semibold">Crear usuario</h2>
+            <h2 className="mb-3 text-lg font-extrabold">Crear usuario</h2>
             <div className="max-w-md">
               <CreateUserForm />
             </div>

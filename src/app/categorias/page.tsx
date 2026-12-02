@@ -31,7 +31,7 @@ async function Categories() {
 
       <div className="grid gap-6 md:grid-cols-5">
         <section className={`${card} md:col-span-3`} aria-label="Tus categorías">
-          <h2 className="mb-1 font-semibold">Tus categorías</h2>
+          <h2 className="mb-1 text-lg font-extrabold">Tus categorías</h2>
           {list.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">Aún no tienes categorías. Crea la primera.</p>
           ) : (
@@ -44,7 +44,7 @@ async function Categories() {
         </section>
 
         <section className={`${card} md:col-span-2`} aria-label="Nueva categoría">
-          <h2 className="mb-3 font-semibold">Nueva categoría</h2>
+          <h2 className="mb-3 text-lg font-extrabold">Nueva categoría</h2>
           <NewCategoryForm />
         </section>
       </div>

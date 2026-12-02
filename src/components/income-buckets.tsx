@@ -33,7 +33,7 @@ export function IncomeBuckets({ buckets, month }: { buckets: Bucket[]; month: st
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Sueldo {i + 1} · {dateText(b.date)}</p>
                   <p className="text-xl font-extrabold tabular-nums">{cop(b.amount)}</p>
                 </div>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${
                   b.status === "recibido" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
                   : b.status === "atrasado" ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
                   : "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"}`}>

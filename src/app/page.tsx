@@ -53,8 +53,8 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const neg = s.margin < 0;
 
   const chips = [
-    { label: "Ingresos", value: cop(s.incomeBase), hint: `recibido ${cop(s.income)}`, icon: "💵", href: `/ingresos?mes=${month}` },
-    { label: "Pagos fijos", value: cop(s.obligationsTotal), hint: `pagado ${cop(s.paidObligations)}`, icon: "🧾", href: `/pagos?mes=${month}` },
+    { label: "Ingresos", value: cop(s.incomeBase), hint: s.income > 0 ? `ya llegó ${cop(s.income)}` : "aún no llega", icon: "💵", href: `/ingresos?mes=${month}` },
+    { label: "Pagos", value: cop(s.obligationsTotal), hint: s.paidObligations > 0 ? `pagaste ${cop(s.paidObligations)}` : "nada pagado aún", icon: "🧾", href: `/pagos?mes=${month}` },
     { label: "Gastos", value: cop(s.dailyExpenses), hint: "del día a día", icon: "🛍️", href: `/gastos?mes=${month}` },
   ];
   const quick: { label: string; icon: string; color: string; href: string; sheet?: "gasto" | "ahorro" }[] = [
@@ -95,12 +95,12 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
             Hoy puedes gastar {cop(Math.max(b.availableToday, 0))} →
           </Link>
         )}
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        <div className="mt-4 grid grid-cols-3 gap-1.5 sm:gap-2">
           {chips.map((c) => (
             <Link key={c.label} href={c.href} className="rounded-2xl bg-white/20 p-2.5 backdrop-blur">
-              <p className="text-[11px] font-bold opacity-90">{c.icon} {c.label}</p>
-              <p className="truncate text-sm font-extrabold tabular-nums md:text-base">{c.value}</p>
-              <p className="truncate text-[10px] opacity-80">{c.hint}</p>
+              <p className="whitespace-nowrap text-[11px] font-bold opacity-90">{c.icon} {c.label}</p>
+              <p className="whitespace-nowrap text-sm font-extrabold leading-tight tabular-nums min-[400px]:text-[15px] md:text-base">{c.value}</p>
+              <p className="mt-0.5 hidden text-[10px] leading-tight opacity-80 min-[400px]:block">{c.hint}</p>
             </Link>
           ))}
         </div>
@@ -137,11 +137,11 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
           >
             {flow.map((x) => <div key={x.label} style={{ width: `${(x.value / flowTotal) * 100}%`, background: x.color }} />)}
           </div>
-          <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <ul className="mt-3 grid grid-cols-1 gap-y-2 text-sm min-[420px]:grid-cols-2 min-[420px]:gap-x-4">
             {flow.map((x) => (
               <li key={x.label} className="flex items-center gap-2">
-                <span aria-hidden className="size-3 rounded-full" style={{ background: x.color }} />
-                <span className="flex-1 font-semibold">{x.label}</span>
+                <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: x.color }} />
+                <span className="flex-1 whitespace-nowrap font-semibold">{x.label}</span>
                 <span className="tabular-nums text-slate-500">{cop(x.value)}</span>
               </li>
             ))}

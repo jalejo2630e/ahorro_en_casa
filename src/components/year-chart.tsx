@@ -18,7 +18,7 @@ export function YearChart({ months, year }: { months: Month[]; year: number }) {
       className="viz card"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">Ingresos y gastos por mes</h2>
+        <h2 className="text-lg font-extrabold">Ingresos y gastos por mes</h2>
         <ul className="flex gap-4 text-xs text-slate-600 dark:text-slate-400" aria-label="Leyenda">
           <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-[var(--series-1)]" />Ingresos</li>
           <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-[var(--series-2)]" />Gastos</li>

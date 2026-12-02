@@ -64,7 +64,7 @@ async function Savings({ searchParams }: { searchParams: PageProps<"/ahorro">["s
 
       <section className={card} aria-label="Avance del mes">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold">Meta de {monthLabel(month)}</h2>
+          <h2 className="text-lg font-extrabold">Meta de {monthLabel(month)}</h2>
           <span className="text-sm font-medium">{MEDAL_LABEL[g.medal]}</span>
         </div>
         <p className="mt-2 text-3xl font-bold tabular-nums text-emerald-600">
@@ -100,7 +100,7 @@ async function Savings({ searchParams }: { searchParams: PageProps<"/ahorro">["s
 
       <div className="grid gap-6 md:grid-cols-5">
         <section id="registrar" className={`${card} scroll-mt-4 md:col-span-2`} aria-label="Registrar ahorro">
-          <h2 className="mb-3 font-semibold">Registrar ahorro</h2>
+          <h2 className="mb-3 text-lg font-extrabold">Registrar ahorro</h2>
           {isFuture ? (
             <p className="text-sm text-slate-500">Todavía no puedes registrar ahorros de un mes que no empieza.</p>
           ) : (
@@ -112,7 +112,7 @@ async function Savings({ searchParams }: { searchParams: PageProps<"/ahorro">["s
         </section>
 
         <section className={`${card} md:col-span-3`} aria-label="Ahorros guardados">
-          <h2 className="mb-1 font-semibold">Lo que guardaste en {monthLabel(month)}</h2>
+          <h2 className="mb-1 text-lg font-extrabold">Lo que guardaste en {monthLabel(month)}</h2>
           {deposits.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">Todavía no registras ahorros este mes.</p>
           ) : (
@@ -148,7 +148,7 @@ async function Savings({ searchParams }: { searchParams: PageProps<"/ahorro">["s
       </div>
 
       <section className={card} aria-label="Mes a mes">
-        <h2 className="mb-2 font-semibold">Mes a mes · {year}</h2>
+        <h2 className="mb-2 text-lg font-extrabold">Mes a mes · {year}</h2>
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {history.filter((h) => !h.before).map((h) => {
             const ratio = h.monthlyTarget ? Math.min(h.saved / h.monthlyTarget, 1) : 0;
