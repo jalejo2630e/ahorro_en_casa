@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { logoutAction } from "@/app/auth-actions";
 import { ChangePinForm, CreateUserForm, ResetPinForm, SetEmailForm, ToggleActiveForm } from "@/components/auth-forms";
+import { ConnectAI } from "@/components/connect-ai";
 import { PushSettings } from "@/components/push-settings";
 import { requireUser } from "@/lib/auth";
 import { vapidPublicKey } from "@/lib/push";
@@ -51,6 +52,8 @@ async function Account() {
         </p>
         <PushSettings publicKey={vapidPublicKey()} />
       </section>
+
+      <ConnectAI isAdmin={me.role === "admin"} />
 
       <section className={card} aria-label="Cambiar PIN">
         <h2 className="mb-3 text-lg font-extrabold">Cambiar mi PIN</h2>

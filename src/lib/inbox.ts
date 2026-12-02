@@ -48,7 +48,7 @@ export function parseNotification(text: string): { kind: PendingKind; amount: nu
 // ---------- Crear / listar ----------
 export type PendingInput = {
   kind?: PendingKind; amount?: number; concept?: string; category?: string | null; date?: string; text?: string;
-  source?: "webhook" | "mcp";
+  source?: "webhook" | "mcp" | "pegado";
 };
 
 export function addPending(input: PendingInput, today: string = toISO(new Date())) {

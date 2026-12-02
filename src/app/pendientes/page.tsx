@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { confirmPendingAction, dismissPendingAction } from "@/app/pending-actions";
+import { confirmPendingAction, dismissPendingAction, pasteMessageAction } from "@/app/pending-actions";
 import { PageHero } from "@/components/page-hero";
 import { requireUser } from "@/lib/auth";
 import { listCategories } from "@/lib/finance";
@@ -39,6 +39,20 @@ async function Pending({ searchParams }: { searchParams: PageProps<"/pendientes"
       {ok && <p role="status" className="rounded-2xl bg-emerald-100 px-4 py-3 text-sm font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">✓ {ok}</p>}
       {error && <p role="alert" className="rounded-2xl bg-red-100 px-4 py-3 text-sm font-bold text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>}
 
+      <section className="card" aria-label="Pegar mensaje del banco">
+        <h2 className="text-lg font-extrabold">📋 Pegar mensaje del banco</h2>
+        <p className="mb-2 text-xs text-slate-500">Copia el SMS o la notificación y pégalo: la app saca el monto, si fue gasto o ingreso y el comercio.</p>
+        <form action={pasteMessageAction} className="space-y-2">
+          <textarea
+            name="text" required rows={3} maxLength={500} placeholder="Ej: Compra por $45.000 en EXITO CHAPINERO"
+            className={`${field} resize-none`}
+          />
+          <button type="submit" className="w-full rounded-full bg-sky-500 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm shadow-sky-500/40 active:scale-95">
+            Leer mensaje
+          </button>
+        </form>
+      </section>
+
       {items.length === 0 ? (
         <section className="card space-y-2 text-sm text-slate-600 dark:text-slate-300">
           <h2 className="text-lg font-extrabold">¿Cómo llegan aquí?</h2>
@@ -58,7 +72,7 @@ async function Pending({ searchParams }: { searchParams: PageProps<"/pendientes"
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
-                      {p.kind === "ingreso" ? "Te llegó" : p.kind === "pago" ? "Pagaste" : "Gastaste"} · {p.date} · {p.source === "mcp" ? "tu IA" : "tu celular"}
+                      {p.kind === "ingreso" ? "Te llegó" : p.kind === "pago" ? "Pagaste" : "Gastaste"} · {p.date} · {p.source === "mcp" ? "tu IA" : p.source === "pegado" ? "pegado" : "tu celular"}
                     </p>
                     <p className="break-words text-xl font-extrabold tabular-nums">{cop(p.amount)}</p>
                   </div>

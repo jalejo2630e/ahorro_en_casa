@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { confirmPending, dismissPending } from "@/lib/inbox";
+import { addPending, confirmPending, dismissPending } from "@/lib/inbox";
 
 const idSchema = z.object({ id: z.coerce.number().int().positive() });
 
@@ -43,4 +43,18 @@ export async function dismissPendingAction(formData: FormData): Promise<void> {
   dismissPending(parsed.data.id);
   revalidatePath("/", "layout");
   redirect("/pendientes?ok=" + encodeURIComponent("Descartado: no se anotó nada."));
+}
+
+/** Pega el texto de un SMS o notificación del banco: la app saca monto y tipo y lo deja por confirmar. */
+export async function pasteMessageAction(formData: FormData): Promise<void> {
+  await requireUser();
+  const parsed = z.object({ text: z.string().trim().min(3).max(500) }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) redirect("/pendientes?error=" + encodeURIComponent("Pega el texto del mensaje."));
+  try {
+    addPending({ text: parsed.data.text, source: "pegado" });
+  } catch (e) {
+    redirect("/pendientes?error=" + encodeURIComponent(e instanceof Error ? e.message : "No se pudo leer el mensaje"));
+  }
+  revalidatePath("/", "layout");
+  redirect("/pendientes?ok=" + encodeURIComponent("Listo: revísalo abajo y confírmalo."));
 }
