@@ -161,8 +161,8 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
         <Bar label="Meta anual" value={goal.yearSaved} target={goal.yearlyTarget} progress={goal.yearlyProgress} />
       </section>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <section className="card" aria-label="Gastos por categoría">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2">
+        <section className="card min-w-0" aria-label="Gastos por categoría">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-lg font-extrabold">Gastos por categoría</h2>
             <Link href={`/gastos?mes=${month}`} className="text-sm font-bold text-sky-600">Ver →</Link>
@@ -170,7 +170,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
           <Donut data={cats} />
         </section>
 
-        <section className="card" aria-label="Próximos pagos">
+        <section className="card min-w-0" aria-label="Próximos pagos">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-extrabold">{isCurrent ? "Próximos 7 días" : "Pendientes del mes"}</h2>
             <Link href={`/pagos?mes=${month}`} className="text-sm font-bold text-sky-600">Ver pagos →</Link>

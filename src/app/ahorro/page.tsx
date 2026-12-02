@@ -154,8 +154,8 @@ async function Savings({ searchParams }: { searchParams: PageProps<"/ahorro">["s
             const ratio = h.monthlyTarget ? Math.min(h.saved / h.monthlyTarget, 1) : 0;
             return (
               <li key={h.month} className="py-2.5">
-                <Link href={`/ahorro?mes=${h.month}`} className="flex items-center gap-3 text-sm hover:underline">
-                  <span className={`w-24 shrink-0 capitalize ${h.month === month ? "font-bold" : ""}`}>
+                <Link href={`/ahorro?mes=${h.month}`} className="flex items-center gap-2 text-sm hover:underline sm:gap-3">
+                  <span className={`w-20 shrink-0 capitalize sm:w-24 ${h.month === month ? "font-bold" : ""}`}>
                     {monthLabel(h.month).split(" ")[0]}
                   </span>
                   {h.before || h.future ? (
@@ -165,7 +165,7 @@ async function Savings({ searchParams }: { searchParams: PageProps<"/ahorro">["s
                       <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" aria-hidden>
                         <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${Math.round(ratio * 100)}%` }} />
                       </span>
-                      <span className="w-40 shrink-0 text-right text-xs tabular-nums">
+                      <span className="min-w-[6.5rem] shrink-0 whitespace-nowrap text-right text-xs tabular-nums sm:w-40">
                         {cop(h.saved)} / {cop(h.monthlyTarget)}
                       </span>
                       <span className="w-6 shrink-0 text-center" title={MEDAL_LABEL[h.medal]}>
